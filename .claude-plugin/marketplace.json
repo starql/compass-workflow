@@ -1,0 +1,20 @@
+{
+  "name": "compass-workflow",
+  "description": "Compass Workflow marketplace for Claude Code",
+  "owner": {
+    "name": "starql",
+    "email": "work_star@163.com"
+  },
+  "plugins": [
+    {
+      "name": "compass-workflow",
+      "description": "A Compass workflow for AI coding projects: module truth, scoped cuts, drift audits, and sync back to repository docs.",
+      "version": "0.1.0",
+      "source": "./plugins/compass-workflow",
+      "author": {
+        "name": "starql",
+        "email": "work_star@163.com"
+      }
+    }
+  ]
+}

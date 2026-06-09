@@ -21,11 +21,11 @@ Compass Workflow（罗盘工作流）是给 AI coding 长项目使用的项目�
 
 ## Agent Install
 
-Compass can be installed in Codex in two ways.
+Compass should usually be installed globally in each agent harness you use. Project adoption still happens later with `init-compass`.
 
 ### Codex Plugin / Marketplace
 
-This is the most agent-project-like install path.
+Recommended for Codex:
 
 ```bash
 codex plugin marketplace add starql/compass-workflow --ref main
@@ -52,6 +52,24 @@ Update later:
 ```bash
 codex plugin marketplace upgrade compass-workflow
 codex plugin add compass-workflow@compass-workflow
+```
+
+### Claude Code Plugin / Marketplace
+
+Recommended for Claude Code:
+
+```bash
+claude plugin marketplace add starql/compass-workflow
+claude plugin install compass-workflow@compass-workflow --scope user
+```
+
+Then restart Claude Code or start a new session so the plugin skills are loaded.
+
+Update later:
+
+```bash
+claude plugin marketplace update compass-workflow
+claude plugin update compass-workflow
 ```
 
 ### Codex Skill Direct Install

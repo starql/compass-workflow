@@ -8,11 +8,11 @@
 
 ## 安装罗盘
 
-罗盘可以用两种方式安装到 Codex。
+罗盘建议全局安装到你日常使用的 agent 环境里。是否让某个项目正式采用罗盘，则通过 `init-compass` 按项目决定。
 
-### 方式一：Codex Plugin / Marketplace
+### Codex Plugin / Marketplace
 
-这是最像成熟 agent 项目的安装方式：
+推荐 Codex 使用这个方式：
 
 ```bash
 codex plugin marketplace add starql/compass-workflow --ref main
@@ -41,7 +41,25 @@ codex plugin marketplace upgrade compass-workflow
 codex plugin add compass-workflow@compass-workflow
 ```
 
-### 方式二：Codex Skill 直接安装
+### Claude Code Plugin / Marketplace
+
+推荐 Claude Code 使用这个方式：
+
+```bash
+claude plugin marketplace add starql/compass-workflow
+claude plugin install compass-workflow@compass-workflow --scope user
+```
+
+安装后重启 Claude Code，或新开一个 Claude Code 会话。
+
+后续更新：
+
+```bash
+claude plugin marketplace update compass-workflow
+claude plugin update compass-workflow
+```
+
+### Codex Skill 直接安装
 
 如果暂时不用插件系统，也可以用 Codex 自带的 Skill 安装器安装：
 

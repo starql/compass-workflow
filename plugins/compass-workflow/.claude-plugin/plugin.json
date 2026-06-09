@@ -1,0 +1,19 @@
+{
+  "name": "compass-workflow",
+  "description": "A Compass workflow for AI coding projects: module truth, scoped cuts, drift audits, and sync back to repository docs.",
+  "version": "0.1.0",
+  "author": {
+    "name": "starql",
+    "email": "work_star@163.com"
+  },
+  "homepage": "https://github.com/starql/compass-workflow",
+  "repository": "https://github.com/starql/compass-workflow",
+  "license": "UNLICENSED",
+  "keywords": [
+    "compass",
+    "baseline",
+    "ai-coding",
+    "workflow",
+    "drift-control"
+  ]
+}
