@@ -1,6 +1,6 @@
 interface:
-  display_name: "Compass Workflow"
-  short_description: "Module truth, scoped cuts, and drift control"
-  default_prompt: "Use $compass-workflow to audit this module baseline and propose the next safe cut."
+  display_name: "罗盘工作流"
+  short_description: "模块真相、可控切口与漂移控制"
+  default_prompt: "使用罗盘工作流审计此模块基线，并建议下一个安全切口。"
 policy:
   allow_implicit_invocation: true

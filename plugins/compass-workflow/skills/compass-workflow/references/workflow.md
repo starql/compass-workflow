@@ -1,62 +1,62 @@
-# Compass Workflow Reference
+# 罗盘工作流参考
 
-## Core Model
+## 核心模型
 
-Most AI coding workflows record intent: plans, specs, and task lists. Compass adds a durable current-truth layer so a future agent can know what a module actually does now.
+大多数 AI 编码工作流只记录意图：plan、spec、任务列表。罗盘增加了一层持久的**当前真相**，让下一个 agent 能知道一个模块现在实际在做什么。
 
-Artifacts:
+产物：
 
-- **Index**: `docs/compass/index.md`, the human-facing dashboard and entry point.
-- **Baseline**: `docs/compass/baselines/<module>.md`, the current truth of a module.
-- **Cut plan**: `docs/compass/cuts/<date>-<module>-<topic>.md`, the intent for one cut.
-- **Archived cut**: completed plans moved to `docs/compass/cuts/archive/`.
-- **Survey map**: `docs/compass/surveys/<date>-survey.md`, the broad project map.
-- **Audit report**: `docs/compass/audits/` when the user wants to save one; otherwise report in chat.
+- **首页**：`docs/compass/index.md`，人类阅读入口和仪表盘
+- **基线**：`docs/compass/baselines/<模块>.md`，模块当前真相
+- **切口 plan**：`docs/compass/cuts/<日期>-<模块>-<主题>.md`，一刀的意图
+- **已归档切口**：完成的 plan 移入 `docs/compass/cuts/archive/`
+- **选靶图**：`docs/compass/surveys/<日期>-选靶图.md`，项目全景快照
+- **审计报告**：`docs/compass/audits/`，用户要保存时落盘；否则在对话中交付
 
-Existing projects may use the legacy layout `docs/能力基线/` and `docs/superpowers/plans/`. Follow the project-local `AGENTS.md` if it already defines a layout.
+已有项目可能使用 legacy 布局 `docs/能力基线/` 和 `docs/superpowers/plans/`。若项目 `AGENTS.md` 已定义布局，以它为准。
 
-## Freshness And Staleness
+## 新鲜度与过期
 
-Not every Compass file is supposed to stay current:
+不是所有罗盘文件都需要保持最新：
 
-- `baselines/`: live truth. Staleness is a problem; sync or audit it.
-- `cuts/`: active intent. It should either progress or be archived/cancelled.
-- `cuts/archive/`: historical intent. It may be stale by design.
-- `surveys/`: dated map snapshots. They may be stale by design.
-- `audits/`: dated verification snapshots. They may be stale by design.
+- `baselines/`：活真相。过期是问题；需要 sync 或 audit
+- `cuts/`：进行中的意图。应持续推进或归档/取消
+- `cuts/archive/`：历史意图。允许过期
+- `surveys/`：日期快照。允许过期
+- `audits/`：日期验证快照。允许过期
 
-Regenerate the dashboard with:
+刷新仪表盘：
 
 ```bash
 node scripts/compass/compass-index.mjs --write
 ```
 
-## Lifecycle
+## 生命周期
 
-1. **Survey**: broad and shallow map for unfamiliar projects. Identify modules, entry points, risk signals, tests, churn, and the first baseline target.
-2. **Baseline**: read code and actual configuration/data where necessary. Write current truth, not desired design.
-3. **Cut**: use baseline gaps and technical debt as the menu. Pick one small cut and write a plan with do/not-do scope.
-4. **Implement**: change code according to the accepted plan.
-5. **Sync**: update the baseline after reality changes and archive the plan.
-6. **Audit**: periodically or before trusting a baseline, verify claims against code and calculate drift from anchors.
+1. **Survey**：陌生项目的广浅地图。识别模块、入口、风险信号、测试、churn，定第一个 baseline 靶子
+2. **Baseline**：读代码和实际配置/数据，写当前真相而非期望设计
+3. **Cut**：以基线差距和技术债为菜单，挑一小刀，写带 do/not-do 边界的 plan
+4. **实施**：按确认的 plan 改代码
+5. **Sync**：现实变了后更新基线，归档 plan
+6. **Audit**：定期或在信任基线前，验证断言与代码的一致性，从锚点计算漂移
 
-## Baseline Sections
+## 基线结构
 
-Use these core sections:
+使用以下核心节：
 
-1. Module positioning
-2. External capabilities
-3. Behavior contracts
-4. Current real state and gaps
-5. Data model
-6. Historical decisions
-7. Technical debt and fragility
+1. 模块定位
+2. 对外能力
+3. 行为契约
+4. 当前真实状态与差距
+5. 数据模型
+6. 历史决策
+7. 技术债 / 脆弱点
 
-The exact section count can follow the local project template. The important invariant is that behavior, reality gaps, data model, decisions, and debt are explicit.
+具体节数以项目本地模板为准。不变的是：行为、现实差距、数据模型、决策、技术债都必须显式记录。
 
-## Metadata
+## 元数据
 
-Each baseline should include machine-readable metadata near the top:
+每个基线顶部应包含机器可读元数据：
 
 ```md
 <!-- baseline-id: listing-generation -->
@@ -65,26 +65,26 @@ Each baseline should include machine-readable metadata near the top:
 <!-- code-anchor: abc1234 -->
 ```
 
-- `baseline-id`: stable id for cross-file references.
-- `baseline-paths`: source path prefixes owned by the baseline.
-- `verified-at`: date when the baseline was last checked.
-- `code-anchor`: code commit hash the baseline describes. Use `none` only for pure documentation correction with a clear note.
+- `baseline-id`：稳定标识，跨文件引用用
+- `baseline-paths`：基线管辖的源码路径前缀
+- `verified-at`：最后核对日期
+- `code-anchor`：基线描述的代码 commit hash。纯文档修正时写 `none` 并说明依据
 
-## Commit Rules
+## 提交规则
 
-Prefer two commits:
+推荐两次 commit：
 
-1. Code commit: source and generated code only, no baseline truth files.
-2. Sync commit: baseline updates, plan archive, and related docs only.
+1. 代码 commit：只含源码和生成物，不含基线真相文件
+2. Sync commit：基线更新、plan 归档、相关 docs
 
-The baseline's `code-anchor` points to the code commit, not the sync commit.
+基线的 `code-anchor` 指向代码 commit，不是 sync commit。
 
-## Audit Output
+## 审计输出
 
-For each baseline assertion, report:
+逐条标：
 
-- `✅ consistent`: code supports the baseline claim.
-- `⚠️ uncertain`: code/config/data cannot confirm the claim without product judgment or runtime evidence.
-- `❌ drifted`: code contradicts the baseline; include file and line evidence.
+- `✅ 一致`：代码支持基线断言
+- `⚠️ 存疑`：代码/配置/数据无法确认断言，需产品判断或运行时证据
+- `❌ 已漂移`：代码与基线矛盾，附 file:line 证据
 
-Do not fix during audit unless the user explicitly switches from audit to sync/baseline update.
+审计期间不要修改——除非用户显式从 audit 切换到 sync/baseline 更新。
