@@ -34,7 +34,7 @@
 
 ```bash
 claude plugin marketplace add starql/compass-workflow
-claude plugin install compass-workflow@compass-workflow --scope user
+claude plugin install compass-workflow@gylc --scope user
 ```
 
 安装后重启 Claude Code 或新开会话。
@@ -42,15 +42,15 @@ claude plugin install compass-workflow@compass-workflow --scope user
 更新：
 
 ```bash
-claude plugin marketplace update compass-workflow
-claude plugin update compass-workflow
+claude plugin marketplace update gylc
+claude plugin update compass-workflow@gylc
 ```
 
 ### Codex Plugin
 
 ```bash
 codex plugin marketplace add starql/compass-workflow --ref main
-codex plugin add compass-workflow@compass-workflow
+codex plugin add compass-workflow@gylc
 ```
 
 安装后重启 Codex 或新开线程。
@@ -58,8 +58,8 @@ codex plugin add compass-workflow@compass-workflow
 更新：
 
 ```bash
-codex plugin marketplace upgrade compass-workflow
-codex plugin add compass-workflow@compass-workflow
+codex plugin marketplace upgrade gylc
+codex plugin add compass-workflow@gylc
 ```
 
 如果这是私有仓库，需要先配置访问权限：
@@ -262,7 +262,7 @@ pnpm release:major  # major 升版
 
 | 层 | 解决的问题 | 对应工具 |
 |---|---|---|
-| 现实层 | 这个模块现在真实是什么？ | 罗盘基线 / audit / sync |
+| 现实层 | 这个模块现在真实是什么？ | 罗盘基线 / 审计 / 同步 |
 | 设计/计划层 | 想法怎么聊清楚，实施怎么拆步骤？ | Superpowers brainstorming / spec / writing-plans |
 | 切口层 | 这次先做哪一刀，边界和验收是什么？ | 罗盘切口 |
 

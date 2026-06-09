@@ -16,7 +16,7 @@
 
 ```bash
 codex plugin marketplace add starql/compass-workflow --ref main
-codex plugin add compass-workflow@compass-workflow
+codex plugin add compass-workflow@gylc
 ```
 
 安装后重启 Codex，或新开一个 Codex 线程，让插件里的 Skill 进入会话可用列表。
@@ -37,8 +37,8 @@ export GH_TOKEN=...
 后续更新：
 
 ```bash
-codex plugin marketplace upgrade compass-workflow
-codex plugin add compass-workflow@compass-workflow
+codex plugin marketplace upgrade gylc
+codex plugin add compass-workflow@gylc
 ```
 
 ### Claude Code Plugin / Marketplace
@@ -47,7 +47,7 @@ codex plugin add compass-workflow@compass-workflow
 
 ```bash
 claude plugin marketplace add starql/compass-workflow
-claude plugin install compass-workflow@compass-workflow --scope user
+claude plugin install compass-workflow@gylc --scope user
 ```
 
 安装后重启 Claude Code，或新开一个 Claude Code 会话。
@@ -55,8 +55,8 @@ claude plugin install compass-workflow@compass-workflow --scope user
 后续更新：
 
 ```bash
-claude plugin marketplace update compass-workflow
-claude plugin update compass-workflow
+claude plugin marketplace update gylc
+claude plugin update compass-workflow@gylc
 ```
 
 ### Codex Skill 直接安装
