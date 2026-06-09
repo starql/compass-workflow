@@ -6,22 +6,26 @@
 - 罗盘有什么用
 - 一个项目接入罗盘后，平时怎么用
 
-## 安装这个 Skill
+## 安装罗盘
 
-如果罗盘是通过 GitHub 私有仓库分发，推荐用 Codex 自带的 Skill 安装器安装：
+罗盘可以用两种方式安装到 Codex。
+
+### 方式一：Codex Plugin / Marketplace
+
+这是最像成熟 agent 项目的安装方式：
 
 ```bash
-python3 ~/.codex/skills/.system/skill-installer/scripts/install-skill-from-github.py \
-  --repo starql/compass-workflow \
-  --path skills/compass-workflow
+codex plugin marketplace add starql/compass-workflow --ref main
+codex plugin add compass-workflow@compass-workflow
 ```
 
-安装后重启 Codex，让新 Skill 进入会话可用列表。
+安装后重启 Codex，或新开一个 Codex 线程，让插件里的 Skill 进入会话可用列表。
 
-私有仓库需要当前机器能访问该仓库。通常需要先完成其中一种认证：
+如果这是私有仓库，当前机器需要先有访问权限：
 
 ```bash
 gh auth login -h github.com
+gh auth setup-git
 ```
 
 或者在环境变量里提供有仓库读取权限的 token：
@@ -29,6 +33,25 @@ gh auth login -h github.com
 ```bash
 export GH_TOKEN=...
 ```
+
+后续更新：
+
+```bash
+codex plugin marketplace upgrade compass-workflow
+codex plugin add compass-workflow@compass-workflow
+```
+
+### 方式二：Codex Skill 直接安装
+
+如果暂时不用插件系统，也可以用 Codex 自带的 Skill 安装器安装：
+
+```bash
+python3 ~/.codex/skills/.system/skill-installer/scripts/install-skill-from-github.py \
+  --repo starql/compass-workflow \
+  --path skills/compass-workflow
+```
+
+安装后同样需要重启 Codex。
 
 安装完成后，在目标项目根目录对 agent 说“使用罗盘初始化这个项目”，或直接运行：
 

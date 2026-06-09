@@ -1,0 +1,6 @@
+interface:
+  display_name: "Compass Workflow"
+  short_description: "Module truth, scoped cuts, and drift control"
+  default_prompt: "Use $compass-workflow to audit this module baseline and propose the next safe cut."
+policy:
+  allow_implicit_invocation: true

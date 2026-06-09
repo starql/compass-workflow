@@ -1,0 +1,38 @@
+{
+  "name": "compass-workflow",
+  "version": "0.1.0",
+  "description": "A Compass workflow for AI coding projects: module truth, scoped cuts, drift audits, and sync back to repository docs.",
+  "author": {
+    "name": "starql",
+    "email": "work_star@163.com",
+    "url": "https://github.com/starql"
+  },
+  "homepage": "https://github.com/starql/compass-workflow",
+  "repository": "https://github.com/starql/compass-workflow",
+  "license": "UNLICENSED",
+  "keywords": [
+    "compass",
+    "baseline",
+    "ai-coding",
+    "workflow",
+    "drift-control"
+  ],
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "Compass Workflow",
+    "shortDescription": "Module truth, scoped cuts, and drift control",
+    "longDescription": "Use Compass Workflow to keep long-running AI coding projects oriented: initialize repository docs and scripts, maintain module baselines as current truth, choose small cuts, audit drift, and sync reality back after implementation.",
+    "developerName": "starql",
+    "category": "Coding",
+    "capabilities": [
+      "Interactive",
+      "Read",
+      "Write"
+    ],
+    "defaultPrompt": [
+      "使用罗盘初始化这个项目",
+      "给这个模块建立能力基线",
+      "审查这个模块的罗盘是否漂移"
+    ]
+  }
+}

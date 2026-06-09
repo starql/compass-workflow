@@ -19,7 +19,42 @@ Compass Workflow（罗盘工作流）是给 AI coding 长项目使用的项目�
 - `survey`：陌生或失控项目里，先粗看全局，决定第一刀打哪里。
 - `init-compass.mjs`：把罗盘目录、模板、脚本和 `AGENTS.md` 项目规则安装到目标仓库。
 
-## Install In Codex
+## Agent Install
+
+Compass can be installed in Codex in two ways.
+
+### Codex Plugin / Marketplace
+
+This is the most agent-project-like install path.
+
+```bash
+codex plugin marketplace add starql/compass-workflow --ref main
+codex plugin add compass-workflow@compass-workflow
+```
+
+Then restart Codex or start a new thread so the plugin skills are loaded.
+
+For this private repository, the machine must already have access:
+
+```bash
+gh auth login -h github.com
+gh auth setup-git
+```
+
+or:
+
+```bash
+export GH_TOKEN=...
+```
+
+Update later:
+
+```bash
+codex plugin marketplace upgrade compass-workflow
+codex plugin add compass-workflow@compass-workflow
+```
+
+### Codex Skill Direct Install
 
 Use Codex's built-in skill installer:
 
@@ -31,17 +66,7 @@ python3 ~/.codex/skills/.system/skill-installer/scripts/install-skill-from-githu
 
 Then restart Codex so the new skill is loaded.
 
-For a private repository, the machine must already have access. Use one of these:
-
-```bash
-gh auth login -h github.com
-```
-
-or:
-
-```bash
-export GH_TOKEN=...
-```
+Use this path when plugin marketplace install is unavailable or you only want the single Skill copied into `~/.codex/skills`.
 
 ## Manual Install
 
@@ -129,6 +154,12 @@ OpenSpec is not required by default. Add it only if a project needs formal spec 
 ## Repository Layout
 
 ```text
+.agents/plugins/marketplace.json
+plugins/
+  compass-workflow/
+    .codex-plugin/plugin.json
+    skills/compass-workflow/
+
 skills/
   compass-workflow/
     SKILL.md

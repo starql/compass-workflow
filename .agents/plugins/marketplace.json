@@ -1,0 +1,21 @@
+{
+  "name": "compass-workflow",
+  "interface": {
+    "displayName": "Compass Workflow"
+  },
+  "plugins": [
+    {
+      "name": "compass-workflow",
+      "source": {
+        "source": "local",
+        "path": "./plugins/compass-workflow"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL",
+        "products": ["CODEX"]
+      },
+      "category": "Developer Tools"
+    }
+  ]
+}
