@@ -1,6 +1,6 @@
 {
   "name": "compass-workflow",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "A Compass workflow for AI coding projects: module truth, scoped cuts, drift audits, and sync back to repository docs.",
   "author": {
     "name": "starql",

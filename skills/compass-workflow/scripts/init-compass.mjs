@@ -8,9 +8,10 @@ import { fileURLToPath } from "node:url";
 
 const scriptDir = dirname(fileURLToPath(import.meta.url));
 const skillRoot = dirname(scriptDir);
+const VERSION = "0.2.0";
 
 function usage() {
-  return `Usage: node init-compass.mjs [--root <path>] [--force] [--claude-link] [--legacy-layout] [--with-hooks]
+  return `Usage: node init-compass.mjs [--root <path>] [--force] [--claude-link] [--legacy-layout] [--with-hooks] [--version]
 
 Options:
   --root <path>      Repository root to initialize. Defaults to current working directory.
@@ -18,6 +19,7 @@ Options:
   --claude-link      Create CLAUDE.md with @AGENTS.md when CLAUDE.md is missing.
   --legacy-layout    Use docs/能力基线 + docs/superpowers/plans + .claude/scripts layout.
   --with-hooks       Install baseline-guard hook (Stop event) to .claude/hooks/ and merge settings.json.
+  --version          Print version and exit.
 `;
 }
 
@@ -49,6 +51,9 @@ function parseArgs(argv) {
       i += 1;
     } else if (arg === "--help" || arg === "-h") {
       console.log(usage());
+      process.exit(0);
+    } else if (arg === "--version") {
+      console.log(VERSION);
       process.exit(0);
     } else {
       throw new Error(`Unknown argument: ${arg}`);
