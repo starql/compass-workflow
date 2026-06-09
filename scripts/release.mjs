@@ -1,18 +1,44 @@
 #!/usr/bin/env node
 // Release script for compass-workflow.
-// Usage: node scripts/release.mjs <new-version> [--dry-run]
+// Usage:
+//   node scripts/release.mjs --patch [--dry-run]
+//   node scripts/release.mjs --minor [--dry-run]
+//   node scripts/release.mjs --major [--dry-run]
+//   node scripts/release.mjs <explicit-version> [--dry-run]
 import { execSync } from "node:child_process";
-import { readFileSync, writeFileSync, copyFileSync, existsSync } from "node:fs";
+import { readFileSync, writeFileSync, copyFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const dryRun = process.argv.includes("--dry-run");
-const newVersion = process.argv.find((a) => /^\d+\.\d+\.\d+$/.test(a));
+
+function bumpVersion(current, level) {
+  const [major, minor, patch] = current.split(".").map(Number);
+  if (level === "major") return `${major + 1}.0.0`;
+  if (level === "minor") return `${major}.${minor + 1}.0`;
+  return `${major}.${minor}.${patch + 1}`;
+}
+
+const explicitVersion = process.argv.find((a) => /^\d+\.\d+\.\d+$/.test(a));
+const level = process.argv.includes("--major") ? "major"
+  : process.argv.includes("--minor") ? "minor"
+  : process.argv.includes("--patch") ? "patch"
+  : null;
+
+const currentVersion = JSON.parse(
+  readFileSync(join(repoRoot, "plugins/compass-workflow/.claude-plugin/plugin.json"), "utf8"),
+).version;
+
+const newVersion = explicitVersion || (level ? bumpVersion(currentVersion, level) : null);
 
 if (!newVersion) {
-  console.error("Usage: node scripts/release.mjs <new-version> [--dry-run]");
-  console.error("Example: node scripts/release.mjs 0.3.0");
+  console.error("Usage: node scripts/release.mjs [--patch|--minor|--major|<version>] [--dry-run]");
+  console.error(`Current: ${currentVersion}`);
+  console.error("Examples:");
+  console.error("  node scripts/release.mjs --patch");
+  console.error("  node scripts/release.mjs --minor");
+  console.error("  node scripts/release.mjs 1.0.0");
   process.exit(1);
 }
 
@@ -41,11 +67,8 @@ function run(cmd) {
   if (!dryRun) execSync(cmd, { cwd: repoRoot, stdio: "inherit" });
 }
 
-const currentVersion = JSON.parse(
-  readFileSync(join(repoRoot, "plugins/compass-workflow/.claude-plugin/plugin.json"), "utf8"),
-).version;
-
-console.log(`\nBumping ${currentVersion} → ${newVersion}${dryRun ? " (dry run)" : ""}\n`);
+const label = level ? `${level} (${currentVersion} → ${newVersion})` : `${currentVersion} → ${newVersion}`;
+console.log(`\nBumping ${label}${dryRun ? " (dry run)" : ""}\n`);
 
 // 1. plugin.json files
 const versionPattern = new RegExp(
