@@ -23,7 +23,7 @@ node scripts/compass/compass-index.mjs --write
 > 本文档是 <模块> 的当前真相，不是历史意图。
 > 任何 agent 改这个模块前必须先读本文档。
 >
-> 维护规则：模块改动后，跑 `/sync <模块>`。
+> 维护规则：模块改动后，跑 `/同步 <模块>`。
 >
 > 最后核对：<YYYY-MM-DD> @ commit <hash>
 
@@ -98,7 +98,7 @@ node scripts/compass/compass-index.mjs --write
 - 验收：当 ... → 应 ...
 
 ### 最终阶段 - 回写基线
-- [ ] `/sync <模块>`：更新基线并归档本 plan
+- [ ] `/同步 <模块>`：更新基线并归档本 plan
 
 ## 进度
 

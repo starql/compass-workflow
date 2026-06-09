@@ -68,7 +68,7 @@ The initializer:
 3. Creates or updates a marked Compass section in `AGENTS.md`.
 4. Leaves existing `CLAUDE.md` unchanged by default.
 5. Creates a human-facing dashboard at `docs/compass/index.md`.
-6. Asks the human/agent to choose `/survey` or the first `/baseline` target next.
+6. Asks the human/agent to choose `/探查` or the first `/基线` target next.
 
 The initializer also writes script trigger rules into `AGENTS.md`, so future agents know when to refresh the index or run drift checks.
 

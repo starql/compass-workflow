@@ -145,10 +145,10 @@ AI 记忆是幻觉
 
 ```text
 plan = 施工方案
-baseline = 当前地图
-sync = 施工后更新地图
-audit = 检查地图有没有过期
-survey = 迷路时先看全局
+基线 = 当前地图
+同步 = 施工后更新地图
+审计 = 检查地图有没有过期
+探查 = 迷路时先看全局
 ```
 
 罗盘的关键不是“多写文档”，而是防止“意图”和“现实”混在一起。
@@ -158,17 +158,17 @@ survey = 迷路时先看全局
 完整循环是：
 
 ```text
-survey 选靶
+探查 选靶
   ↓
-baseline 建当前真相
+基线 建当前真相
   ↓
-cut 选一刀并写计划
+切口 选一刀并写计划
   ↓
 implement 实施
   ↓
-sync 回写真相
+同步 回写真相
   ↓
-audit 需要时体检
+审计 需要时体检
 ```
 
 但日常不一定每次都跑完整流程。
@@ -176,7 +176,7 @@ audit 需要时体检
 熟悉项目里，通常是：
 
 ```text
-读 baseline → cut → implement → sync
+读 基线 → 切口 → implement → 同步
 ```
 
 陌生或失控项目里，才先：
@@ -262,7 +262,7 @@ node .claude/scripts/compass-index.mjs --write
 
 如果代码变了，但 baseline 没更新，那就是 drift，是问题。
 
-所以 baseline 要靠 `/sync` 和 drift 脚本维护。
+所以 baseline 要靠 `/同步` 和 drift 脚本维护。
 
 ### 应该推进或归档：cuts
 
@@ -384,7 +384,7 @@ baseline 要写：
 
 baseline 最重要的是“当前真实状态”，不是愿望。
 
-### cut：从 baseline 里挑一刀
+### cut：从基线里挑一刀
 
 适合：
 
@@ -475,7 +475,7 @@ node .claude/scripts/baseline-drift-check.mjs
 
 - 初始化后，刷新 index。
 - baseline 或 cut 文件变化后，刷新 index。
-- `/audit` 时，先跑单模块 freshness。
+- `/审计` 时，先跑单模块 freshness。
 - 用户问整体健康度、哪些 drift、哪些 baseline 过期时，跑全局 drift-check。
 - 普通小 bug、小样式、一次性脚本，不跑罗盘脚本。
 
@@ -486,7 +486,7 @@ node .claude/scripts/baseline-drift-check.mjs
 你说：
 
 ```text
-用罗盘给图片生成建 baseline
+用罗盘给图片生成建基线
 ```
 
 AI 会：
@@ -499,20 +499,20 @@ AI 会：
 然后你说：
 
 ```text
-用罗盘 cut 图片生成，切口是接通真图预览
+用罗盘切口 图片生成，切口是接通真图预览
 ```
 
 AI 会：
 
 1. 只读 baseline
 2. 列候选切口
-3. 写 cut plan
+3. 写切口 plan
 4. 等你确认范围
 
 实施完成后：
 
 ```text
-/sync 图片生成
+/同步 图片生成
 ```
 
 AI 会更新 baseline，归档 cut，刷新 index。
@@ -603,9 +603,9 @@ OpenSpec = 未来可选的正式规范治理，不默认启用
 
 | 层 | 解决的问题 | 对应工具 |
 |---|---|---|
-| 现实层 | 这个模块现在真实是什么？ | 罗盘 baseline / audit / sync |
+| 现实层 | 这个模块现在真实是什么？ | 罗盘基线 / audit / sync |
 | 设计/计划层 | 想法怎么聊清楚，实施怎么拆步骤？ | Superpowers brainstorming / spec / writing-plans |
-| 切口层 | 这次先做哪一刀，边界和验收是什么？ | 罗盘 cut |
+| 切口层 | 这次先做哪一刀，边界和验收是什么？ | 罗盘切口 |
 
 一句话：
 
@@ -615,11 +615,11 @@ OpenSpec = 未来可选的正式规范治理，不默认启用
 
 更具体：
 
-- **罗盘 baseline**：现在是什么。只能写当前真相。
+- **罗盘基线**：现在是什么。只能写当前真相。
 - **Superpowers brainstorming/spec**：把模糊想法聊清楚，形成设计 spec。
 - **Superpowers writing-plans**：把已确认的 spec 写成详细实施 plan。
-- **罗盘 cut**：从 baseline 的差距和债务里挑“一刀”，限制范围，防止 AI 扩大改造。
-- **罗盘 sync**：实施后把现实写回 baseline。
+- **罗盘切口**：从 baseline 的差距和债务里挑“一刀”，限制范围，防止 AI 扩大改造。
+- **罗盘同步**：实施后把现实写回 baseline。
 - **OpenSpec**：暂不作为默认流程，只在未来需要正式 contract/spec governance 时考虑。
 
 ### 15.2 最重要的防混原则
@@ -627,7 +627,7 @@ OpenSpec = 未来可选的正式规范治理，不默认启用
 1. **Baseline 不能写未来目标。**
    Superpowers spec 可以写“要变成什么”，baseline 只能写“现在是什么”。
 
-2. **Superpowers spec 和罗盘 baseline 不要互相复制。**
+2. **Superpowers spec 和罗盘基线 不要互相复制。**
    Superpowers spec 是目标设计，baseline 是当前真相。baseline 可以引用历史 spec，但不能把 spec 里的未来目标当现实写进去。
 
 3. **Cut 不等于完整大 plan。**
@@ -641,14 +641,14 @@ OpenSpec = 未来可选的正式规范治理，不默认启用
 | 当前任务 | 推荐做法 |
 |---|---|
 | 小 bug / 小样式 / 一次性脚本 | 直接做，不用罗盘、Superpowers |
-| 准备改复杂已有模块，但不知道现状 | 罗盘 baseline |
-| 项目很陌生，不知道第一刀打哪 | 罗盘 survey |
-| 从 baseline 里挑一个小重构 / 小修复切口 | 罗盘 cut |
+| 准备改复杂已有模块，但不知道现状 | 罗盘基线 |
+| 项目很陌生，不知道第一刀打哪 | 罗盘探查 |
+| 从基线里挑一个小重构 / 小修复切口 | 罗盘切口 |
 | 模糊的新功能想法，需要聊清楚 | Superpowers brainstorming |
 | 已有 spec，需要详细实施步骤 | Superpowers writing-plans |
 | 改 API contract / 数据模型 / 跨模块行为 | baseline + Superpowers spec/plan + cut |
-| 做完一刀，代码现实变了 | 罗盘 sync |
-| 不确定 baseline 能不能信 | 罗盘 audit |
+| 做完一刀，代码现实变了 | 罗盘同步 |
+| 不确定基线能不能信 | 罗盘审计 |
 | 想看整体健康度 | compass-index / baseline-drift-check |
 
 ### 15.4 推荐路径 A：小改动
@@ -679,7 +679,7 @@ sync 回写 baseline
 刷新 index
 ```
 
-如果 cut 很小，罗盘 cut 自己就够。  
+如果 cut 很小，罗盘切口 自己就够。  
 如果 cut 很大，或需要很多任务拆分，可以让 Superpowers writing-plans 接管详细计划。
 
 ### 15.6 推荐路径 C：模糊新功能
@@ -693,7 +693,7 @@ Superpowers brainstorming，把想法聊清楚
   ↓
 如果涉及已有模块，读/建 baseline 对齐当前现实
   ↓
-Superpowers writing-plans 或罗盘 cut 拆实施
+Superpowers writing-plans 或罗盘切口 拆实施
   ↓
 实施
   ↓
@@ -713,7 +713,7 @@ sync 相关 baseline
   ↓
 Superpowers brainstorming/spec 写目标设计
   ↓
-Superpowers writing-plans 或罗盘 cut 拆第一刀
+Superpowers writing-plans 或罗盘切口 拆第一刀
   ↓
 实施
   ↓
@@ -722,7 +722,7 @@ sync 回写 baseline
 刷新 index
 ```
 
-这里先不用 OpenSpec。Superpowers spec 已经能表达目标设计，罗盘 baseline 能保证它不脱离当前现实。
+这里先不用 OpenSpec。Superpowers spec 已经能表达目标设计，罗盘基线 能保证它不脱离当前现实。
 
 只有当你开始遇到这些情况时，再考虑接入 OpenSpec：
 
@@ -781,11 +781,11 @@ Superpowers skills:
 brainstorming → specs → writing-plans → executing-plans
 
 罗盘 commands:
-/survey
-/baseline <模块>
-/cut <模块> <切口>
-/sync <模块>
-/audit <模块>
+/探查
+/基线 <模块>
+/切口 <模块> <切口>
+/同步 <模块>
+/审计 <模块>
 ```
 
 Claude Code 还经常通过 `CLAUDE.md` 读取项目规则。推荐做法是：
@@ -833,25 +833,25 @@ docs/compass/index.md
 3. 如果项目陌生：
 
 ```text
-用罗盘 survey 这个项目
+用罗盘探查 这个项目
 ```
 
 4. 如果已经知道要改哪个模块：
 
 ```text
-用罗盘给 <模块> 建 baseline
+用罗盘给图片生成建基线
 ```
 
 5. 准备实施前：
 
 ```text
-用罗盘 cut <模块>，切口是 <主题>
+用罗盘切口 <模块>，切口是 <主题>
 ```
 
 6. 做完后：
 
 ```text
-/sync <模块>
+/同步 <模块>
 ```
 
 这就是最小闭环。

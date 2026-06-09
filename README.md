@@ -16,15 +16,15 @@
 
 | 命令 | 干什么 |
 |---|---|
-| `/survey [范围]` | 陌生/失控项目广浅探查，产出模块全景和第一基线靶子 |
-| `/baseline <模块>` | 建立/更新模块当前真相（以代码为唯一现实） |
-| `/cut <模块> [切口]` | 从基线差距/债务挑一刀，写带验收清单的实施 plan |
-| `/sync <模块>` | 实施后回写基线并归档 plan——工作流命门 |
-| `/audit <模块>` | 只读核对基线断言 vs 代码现实，产出漂移报告 |
+| `/探查 [范围]` | 陌生/失控项目广浅探查，产出模块全景和第一基线靶子 |
+| `/基线 <模块>` | 建立/更新模块当前真相（以代码为唯一现实） |
+| `/切口 <模块> [切口]` | 从基线差距/债务挑一刀，写带验收清单的实施 plan |
+| `/同步 <模块>` | 实施后回写基线并归档 plan——工作流命门 |
+| `/审计 <模块>` | 只读核对基线断言 vs 代码现实，产出漂移报告 |
 
 一句话区分：
 
-> baseline = 当前地图，cut = 施工方案，sync = 施工后更新地图，audit = 检查地图有没有过期，survey = 迷路时先看全局。
+> 基线 = 当前地图，切口 = 施工方案，同步 = 施工后更新地图，审计 = 检查地图有没有过期，探查 = 迷路时先看全局。
 
 ## 安装
 
@@ -108,11 +108,11 @@ node ~/.codex/skills/compass-workflow/scripts/init-compass.mjs --root /path/to/p
 - `--legacy-layout`：使用旧版 `docs/能力基线/` + `docs/superpowers/plans/` 布局
 - `--with-hooks`：安装 baseline-guard hook（Stop 事件兜底检测漂移）
 
-初始化后不要立刻给所有模块建基线——要动哪个复杂模块，才给哪个模块建基线。项目陌生或已失控，先做 `/survey`。
+初始化后不要立刻给所有模块建基线——要动哪个复杂模块，才给哪个模块建基线。项目陌生或已失控，先做 `/探查`。
 
 ## 核心概念
 
-### baseline 和 plan 的区别
+### 基线 和 plan 的区别
 
 | | baseline（能力基线） | plan / cut（切口计划） |
 |---|---|---|
@@ -138,23 +138,23 @@ baseline 最重要的规则：**只写当前真相，不写「想变成什么样
 完整流程：
 
 ```text
-survey 选靶
+探查 选靶
   ↓
-baseline 建当前真相
+基线 建当前真相
   ↓
-cut 选一刀并写计划
+切口 选一刀并写计划
   ↓
 implement 实施
   ↓
-sync 回写真相
+同步 回写真相
   ↓
-audit 需要时体检
+审计 需要时体检
 ```
 
 日常熟悉项目通常只需：
 
 ```text
-读 baseline → cut → implement → sync
+读 基线 → 切口 → implement → 同步
 ```
 
 小 bug、小样式、一次性脚本，不需要上罗盘。
@@ -188,26 +188,26 @@ scripts/compass/
 ### 场景 A：准备改一个已有复杂模块
 
 ```
-用罗盘给图片生成建 baseline
+用罗盘给图片生成建基线
 ```
 
 AI 读代码和历史文档 → 写 `docs/compass/baselines/图片生成.md` → 刷新 index → 高亮关键差距。
 
 ```
-用罗盘 cut 图片生成，切口是接通真图预览
+用罗盘切口 图片生成，切口是接通真图预览
 ```
 
-AI 只读 baseline → 列候选切口 → 写 cut plan → 等你确认范围。
+AI 只读 基线 → 列候选切口 → 写切口 plan → 等你确认范围。
 
 实施完成后：
 
 ```
-/sync 图片生成
+/同步 图片生成
 ```
 
-AI 更新 baseline、归档 cut、刷新 index。
+AI 更新基线、归档切口、刷新 index。
 
-### 场景 B：不确定哪些 baseline 还能信
+### 场景 B：不确定哪些基线 还能信
 
 ```
 用罗盘检查整体健康度
@@ -224,14 +224,14 @@ AI 跑 `node scripts/compass/baseline-drift-check.mjs`，告诉你哪些 fresh�
 | 当前任务 | 推荐做法 |
 |---|---|
 | 小 bug / 小样式 / 一次性脚本 | 直接做 |
-| 准备改复杂已有模块，但不知道现状 | 罗盘 baseline |
-| 项目很陌生，不知道第一刀打哪 | 罗盘 survey |
-| 从 baseline 里挑一个小重构 / 小修复切口 | 罗盘 cut |
+| 准备改复杂已有模块，但不知道现状 | 罗盘基线 |
+| 项目很陌生，不知道第一刀打哪 | 罗盘探查 |
+| 从基线里挑一个小重构 / 小修复切口 | 罗盘切口 |
 | 模糊的新功能想法，需要聊清楚 | Superpowers brainstorming |
 | 已有 spec，需要详细实施步骤 | Superpowers writing-plans |
-| 改 API contract / 数据模型 / 跨模块行为 | baseline + Superpowers + cut |
-| 做完一刀，代码现实变了 | 罗盘 sync |
-| 不确定 baseline 能不能信 | 罗盘 audit |
+| 改 API contract / 数据模型 / 跨模块行为 | 基线 + Superpowers + 切口 |
+| 做完一刀，代码现实变了 | 罗盘同步 |
+| 不确定基线能不能信 | 罗盘审计 |
 | 想看整体健康度 | compass-index / baseline-drift-check |
 
 ## 脚本
@@ -241,10 +241,18 @@ AI 跑 `node scripts/compass/baseline-drift-check.mjs`，告诉你哪些 fresh�
 | 脚本 | 用途 | 何时运行 |
 |---|---|---|
 | `init-compass.mjs` | 初始化罗盘环境 | 项目第一次接入 |
-| `compass-index.mjs --write` | 刷新仪表盘 | baseline/cut/sync 后 |
-| `baseline-freshness.mjs <模块>` | 单模块漂移检查 | audit 时 |
+| `compass-index.mjs --write` | 刷新仪表盘 | 基线/切口/同步 后 |
+| `baseline-freshness.mjs <模块>` | 单模块漂移检查 | 审计时 |
 | `baseline-drift-check.mjs` | 全局漂移检查 | 问整体健康度时 |
 | `baseline-guard.mjs` | Stop hook 兜底 | 对话收尾自动触发 |
+
+发版不用记版本号：
+
+```bash
+pnpm release        # patch 升版 + commit + tag
+pnpm release:minor  # minor 升版
+pnpm release:major  # major 升版
+```
 
 所有脚本都是纯 Node.js，零外部依赖。
 
@@ -254,17 +262,17 @@ AI 跑 `node scripts/compass/baseline-drift-check.mjs`，告诉你哪些 fresh�
 
 | 层 | 解决的问题 | 对应工具 |
 |---|---|---|
-| 现实层 | 这个模块现在真实是什么？ | 罗盘 baseline / audit / sync |
+| 现实层 | 这个模块现在真实是什么？ | 罗盘基线 / audit / sync |
 | 设计/计划层 | 想法怎么聊清楚，实施怎么拆步骤？ | Superpowers brainstorming / spec / writing-plans |
-| 切口层 | 这次先做哪一刀，边界和验收是什么？ | 罗盘 cut |
+| 切口层 | 这次先做哪一刀，边界和验收是什么？ | 罗盘切口 |
 
 OpenSpec 不默认启用，只在需要正式 spec governance 时再考虑。
 
 ## 三条铁律
 
-1. **Baseline 只写当前真相，不写愿望。**
-2. **Cut 只读 baseline，不提前改真相。**
-3. **Sync 把改完后的现实写回 baseline。**
+1. **基线只写当前真相，不写愿望。**
+2. **切口只读基线，不提前改真相。**
+3. **同步把改完后的现实写回基线。**
 
 三条守住，罗盘就不会变成另一堆会过期的 plan。
 

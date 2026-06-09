@@ -87,4 +87,4 @@ node scripts/compass/compass-index.mjs --write
 - `⚠️ 存疑`：代码/配置/数据无法确认断言，需产品判断或运行时证据
 - `❌ 已漂移`：代码与基线矛盾，附 file:line 证据
 
-审计期间不要修改——除非用户显式从 audit 切换到 sync/baseline 更新。
+审计期间不要修改——除非用户显式从 audit 切换到 sync/基线 更新。

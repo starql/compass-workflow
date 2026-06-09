@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## 仓库定位
 
-这是 Compass Workflow（罗盘工作流）的 Skill 源码仓库，同时作为 Claude Code 和 Codex 的 plugin marketplace。它为 AI 编码长项目提供一套「当前真相与计划意图分离」的工作流系统：通过能力基线（baseline）记录模块真实状态、切口 plan（cut）控制变更范围、审计与同步（audit/sync）防止文档漂移。
+这是 Compass Workflow（罗盘工作流）的 Skill 源码仓库，同时作为 Claude Code 和 Codex 的 plugin marketplace。它为 AI 编码长项目提供一套「当前真相与计划意图分离」的工作流系统：通过能力基线（baseline）记录模块真实状态、切口 plan（cut）控制变更范围、审计与同步（审计/同步）防止文档漂移。
 
 ## 目录结构
 
@@ -43,6 +43,19 @@ plugins/compass-workflow/         # Plugin 分发层
 - `compass-index.mjs`：自动检测 v2/legacy 布局，从基线元数据生成仪表盘表格
 - `baseline-freshness.mjs` / `baseline-drift-check.mjs`：读取 baseline 顶部的 `baseline-paths` 和 `code-anchor` 元数据，通过 git log 确定性计算漂移
 - `baseline-guard.mjs`：读取 stdin 的 hook JSON，对比 git status 与 baseline-paths，智能静默进行中 cut 声明的模块
+- `release.mjs`：发版脚本，从 `package.json` 读取当前版本，升版后写回 `package.json` 并同步到 plugin.json、init-compass.mjs 等文件，自动 commit + tag
+
+## 版本管理
+
+`package.json` 的 `version` 是版本号的唯一来源。发版使用 `pnpm release`（等价 `--patch`）：
+
+```bash
+pnpm release             # --patch，0.2.0 → 0.2.1
+pnpm release:minor       # --minor，0.2.0 → 0.3.0
+pnpm release:major       # --major，0.2.0 → 1.0.0
+```
+
+`release.mjs` 会自动把版本写入 4 个 JSON 文件 + `init-compass.mjs` 的 `VERSION` 常量，然后 commit + tag。
 
 ## 关键约定
 

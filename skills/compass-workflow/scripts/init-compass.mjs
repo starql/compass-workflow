@@ -140,7 +140,7 @@ const baselineTemplate = `# <模块中文名>（<代码模块名>）能力基线
 > **这份文档是 <模块> 模块的「当前真相」，不是历史意图。**
 > 任何新对话的 AI 在改动本模块前**必读本文件**。
 >
-> **维护规则：** 本模块每次改动落地后，必须 \`/sync <模块>\` 同步更新本文件对应条目。基线漂移 = 失去意义。
+> **维护规则：** 本模块每次改动落地后，必须 \`/同步 <模块>\` 同步更新本文件对应条目。基线漂移 = 失去意义。
 >
 > 最后核对：<YYYY-MM-DD> @ commit <hash>（hash 指代码 commit，不是 sync 文档 commit）
 
@@ -214,7 +214,7 @@ const planTemplate = `# <模块> <切口主题>
 - 验收：当 … → 应 …
 
 ### 阶段 N · 回写基线
-- [ ] \`/sync <模块>\`：更新基线对应条目，归档本 plan。
+- [ ] \`/同步 <模块>\`：更新基线对应条目，归档本 plan。
 
 ## 进度（进行中随手更新，换对话靠它接上）
 
@@ -265,17 +265,17 @@ ${legacyLayout ? `- 基线：\`docs/能力基线/\`
 
 | 命令 | 干什么 |
 |---|---|
-| \`/survey [范围]\` | 陌生/失控项目广浅探查，产出模块全景和第一基线靶子 |
-| \`/baseline <模块>\` | 建立/更新模块当前真相 |
-| \`/cut <模块> [切口]\` | 从基线差距/债务挑一刀，写带验收的 plan |
-| \`/sync <模块>\` | 实施后回写基线并归档 plan |
-| \`/audit <模块>\` | 只读核对基线断言 vs 代码现实 |
+| \`/探查 [范围]\` | 陌生/失控项目广浅探查，产出模块全景和第一基线靶子 |
+| \`/基线 <模块>\` | 建立/更新模块当前真相 |
+| \`/切口 <模块> [切口]\` | 从基线差距/债务挑一刀，写带验收的 plan |
+| \`/同步 <模块>\` | 实施后回写基线并归档 plan |
+| \`/审计 <模块>\` | 只读核对基线断言 vs 代码现实 |
 
 ## 三条铁律
 
 1. 改已有复杂模块前，先读它的基线；没有且马上要动，就先建基线。
 2. 跨多文件 / 改 contract / 数据模型 / 路由，先 \`/cut\`，确认后实施。
-3. 改动落地后，必须 \`/sync\` 回写基线。
+3. 改动落地后，必须 \`/同步\` 回写基线。
 
 ## 提交与锚点
 
@@ -292,11 +292,11 @@ const agentsSection = `<!-- compass-workflow:start -->
 **强约束：**
 1. 改已有复杂模块前，先读 \`${layout.baselineRef}\`；不存在且模块非平凡时，先建立基线。
 2. 跨多文件 / 改 contract / 数据模型 / 路由的改造，先写 \`/cut\` plan，经用户确认后再实施。
-3. 改动落地后，必须 \`/sync <模块>\` 回写基线并归档 plan。
+3. 改动落地后，必须 \`/同步 <模块>\` 回写基线并归档 plan。
 
 **脚本触发：**
-- 新建 / 更新 baseline、创建 / 归档 cut、完成 \`/sync\` 后，刷新罗盘首页：\`node ${layout.scriptDir}/compass-index.mjs --write\`
-- \`/audit <模块>\` 时，先跑：\`node ${layout.scriptDir}/baseline-freshness.mjs <模块>\`
+- 新建 / 更新 baseline、创建 / 归档 cut、完成 \`/同步\` 后，刷新罗盘首页：\`node ${layout.scriptDir}/compass-index.mjs --write\`
+- \`/审计 <模块>\` 时，先跑：\`node ${layout.scriptDir}/baseline-freshness.mjs <模块>\`
 - 用户询问整体罗盘健康度 / drift / 哪些基线过期时，跑：\`node ${layout.scriptDir}/baseline-drift-check.mjs\`
 - 小 bug / 单组件样式 / 一次性脚本等非罗盘场景，不需要跑罗盘脚本。
 
@@ -459,4 +459,4 @@ if (created.length) {
 } else {
   console.log("\nNo template/script files changed.");
 }
-console.log("\nNext: run /survey for an unfamiliar project, or /baseline <module> for the first module you want under control.");
+console.log("\nNext: run /探查 for an unfamiliar project, or /基线 <module> for the first module you want under control.");

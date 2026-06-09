@@ -5,6 +5,7 @@
 //   node scripts/release.mjs --minor [--dry-run]
 //   node scripts/release.mjs --major [--dry-run]
 //   node scripts/release.mjs <explicit-version> [--dry-run]
+//   pnpm release                          (= --patch)
 import { execSync } from "node:child_process";
 import { readFileSync, writeFileSync, copyFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
@@ -26,9 +27,9 @@ const level = process.argv.includes("--major") ? "major"
   : process.argv.includes("--patch") ? "patch"
   : null;
 
-const currentVersion = JSON.parse(
-  readFileSync(join(repoRoot, "plugins/compass-workflow/.claude-plugin/plugin.json"), "utf8"),
-).version;
+// package.json is the single source of truth
+const pkgPath = join(repoRoot, "package.json");
+const currentVersion = JSON.parse(readFileSync(pkgPath, "utf8")).version;
 
 const newVersion = explicitVersion || (level ? bumpVersion(currentVersion, level) : null);
 
@@ -70,11 +71,12 @@ function run(cmd) {
 const label = level ? `${level} (${currentVersion} → ${newVersion})` : `${currentVersion} → ${newVersion}`;
 console.log(`\nBumping ${label}${dryRun ? " (dry run)" : ""}\n`);
 
-// 1. plugin.json files
+// 1. Update version source of truth and downstream files
 const versionPattern = new RegExp(
   `"version":\\s*"${currentVersion.replace(/\./g, "\\.")}"`,
   "g",
 );
+replaceVersion("package.json", versionPattern, `"version": "${newVersion}"`);
 replaceVersion("plugins/compass-workflow/.claude-plugin/plugin.json", versionPattern, `"version": "${newVersion}"`);
 replaceVersion("plugins/compass-workflow/.codex-plugin/plugin.json", versionPattern, `"version": "${newVersion}"`);
 replaceVersion(".claude-plugin/marketplace.json", versionPattern, `"version": "${newVersion}"`);
