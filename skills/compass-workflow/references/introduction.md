@@ -36,6 +36,12 @@ export GH_TOKEN=...
 node ~/.codex/skills/compass-workflow/scripts/init-compass.mjs
 ```
 
+如果你不在目标项目根目录，也可以显式指定项目路径：
+
+```bash
+node ~/.codex/skills/compass-workflow/scripts/init-compass.mjs --root /path/to/project
+```
+
 初始化会把罗盘目录、脚本、模板和 `AGENTS.md` 项目规则写入目标项目。Skill 负责教 agent 怎么做，项目里的 `AGENTS.md` 负责让后续 agent 都知道这个项目采用罗盘。
 
 ## 1. 罗盘是什么
@@ -241,6 +247,12 @@ node .claude/scripts/compass-index.mjs --write
 
 ```bash
 node /Users/gy/.codex/skills/compass-workflow/scripts/init-compass.mjs
+```
+
+也可以从任意目录显式指定目标项目：
+
+```bash
+node /Users/gy/.codex/skills/compass-workflow/scripts/init-compass.mjs --root /path/to/project
 ```
 
 它会自动做这些事：

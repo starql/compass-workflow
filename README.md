@@ -69,6 +69,12 @@ Or run the initializer directly from the target project root:
 node ~/.codex/skills/compass-workflow/scripts/init-compass.mjs
 ```
 
+You can also initialize a project from any directory:
+
+```bash
+node ~/.codex/skills/compass-workflow/scripts/init-compass.mjs --root /path/to/project
+```
+
 The initializer creates:
 
 ```text
@@ -132,4 +138,3 @@ skills/
 ```
 
 The skill body stays small. Longer explanations live in `references/` and deterministic operations live in `scripts/`.
-

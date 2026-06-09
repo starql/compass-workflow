@@ -3,17 +3,72 @@
 // Safe by default: creates missing files/directories, updates a marked AGENTS.md
 // section, and does not overwrite existing project truth files.
 import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const scriptDir = dirname(fileURLToPath(import.meta.url));
 const skillRoot = dirname(scriptDir);
-const cwd = process.cwd();
 
-const args = new Set(process.argv.slice(2));
-const force = args.has("--force");
-const withClaude = args.has("--claude-link");
-const legacyLayout = args.has("--legacy-layout");
+function usage() {
+  return `Usage: node init-compass.mjs [--root <path>] [--force] [--claude-link] [--legacy-layout]
+
+Options:
+  --root <path>      Repository root to initialize. Defaults to current working directory.
+  --force            Overwrite existing Compass templates and copied scripts.
+  --claude-link      Create CLAUDE.md with @AGENTS.md when CLAUDE.md is missing.
+  --legacy-layout    Use docs/能力基线 + docs/superpowers/plans + .claude/scripts layout.
+`;
+}
+
+function parseArgs(argv) {
+  const options = {
+    root: process.cwd(),
+    force: false,
+    withClaude: false,
+    legacyLayout: false,
+  };
+
+  for (let i = 0; i < argv.length; i += 1) {
+    const arg = argv[i];
+    if (arg === "--force") {
+      options.force = true;
+    } else if (arg === "--claude-link") {
+      options.withClaude = true;
+    } else if (arg === "--legacy-layout") {
+      options.legacyLayout = true;
+    } else if (arg === "--root") {
+      const value = argv[i + 1];
+      if (!value || value.startsWith("--")) {
+        throw new Error("--root requires a path value.");
+      }
+      options.root = value;
+      i += 1;
+    } else if (arg === "--help" || arg === "-h") {
+      console.log(usage());
+      process.exit(0);
+    } else {
+      throw new Error(`Unknown argument: ${arg}`);
+    }
+  }
+
+  options.root = resolve(options.root);
+  return options;
+}
+
+let options;
+try {
+  options = parseArgs(process.argv.slice(2));
+} catch (error) {
+  console.error(error.message);
+  console.error("");
+  console.error(usage());
+  process.exit(1);
+}
+
+const cwd = options.root;
+const force = options.force;
+const withClaude = options.withClaude;
+const legacyLayout = options.legacyLayout;
 
 const layout = legacyLayout
   ? {
