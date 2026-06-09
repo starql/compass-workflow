@@ -106,6 +106,12 @@ function planProgress(file) {
   return { file, module, current, next };
 }
 
+function indexLink(path) {
+  const prefix = `${layout.root}/`;
+  if (path.startsWith(prefix)) return path.slice(prefix.length);
+  return path;
+}
+
 let changed = [];
 try {
   changed = shell("git -c core.quotepath=false status --porcelain -uall")
@@ -127,14 +133,14 @@ const baselineRows = baselines.length
   ? baselines
       .map((b) => {
         const drift = driftFor(b, changed);
-        return `| ${b.module} | [${b.file}](${b.path}) | ${b.verifiedAt || "-"} | ${b.codeAnchor || "-"} | ${drift.label} |`;
+        return `| ${b.module} | [${b.file}](${indexLink(b.path)}) | ${b.verifiedAt || "-"} | ${b.codeAnchor || "-"} | ${drift.label} |`;
       })
       .join("\n")
   : "| - | - | - | - | - |";
 
 const cutRows = activeCuts.length
   ? activeCuts
-      .map((p) => `| ${p.module || "-"} | [${p.file}](${layout.cutDir}/${p.file}) | ${p.current || "-"} | ${p.next || "-"} |`)
+      .map((p) => `| ${p.module || "-"} | [${p.file}](${indexLink(join(layout.cutDir, p.file))}) | ${p.current || "-"} | ${p.next || "-"} |`)
       .join("\n")
   : "| - | - | - | - |";
 
