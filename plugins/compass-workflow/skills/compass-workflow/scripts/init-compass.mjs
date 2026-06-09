@@ -10,13 +10,14 @@ const scriptDir = dirname(fileURLToPath(import.meta.url));
 const skillRoot = dirname(scriptDir);
 
 function usage() {
-  return `Usage: node init-compass.mjs [--root <path>] [--force] [--claude-link] [--legacy-layout]
+  return `Usage: node init-compass.mjs [--root <path>] [--force] [--claude-link] [--legacy-layout] [--with-hooks]
 
 Options:
   --root <path>      Repository root to initialize. Defaults to current working directory.
   --force            Overwrite existing Compass templates and copied scripts.
   --claude-link      Create CLAUDE.md with @AGENTS.md when CLAUDE.md is missing.
   --legacy-layout    Use docs/能力基线 + docs/superpowers/plans + .claude/scripts layout.
+  --with-hooks       Install baseline-guard hook (Stop event) to .claude/hooks/ and merge settings.json.
 `;
 }
 
@@ -26,6 +27,7 @@ function parseArgs(argv) {
     force: false,
     withClaude: false,
     legacyLayout: false,
+    withHooks: false,
   };
 
   for (let i = 0; i < argv.length; i += 1) {
@@ -36,6 +38,8 @@ function parseArgs(argv) {
       options.withClaude = true;
     } else if (arg === "--legacy-layout") {
       options.legacyLayout = true;
+    } else if (arg === "--with-hooks") {
+      options.withHooks = true;
     } else if (arg === "--root") {
       const value = argv[i + 1];
       if (!value || value.startsWith("--")) {
@@ -69,6 +73,7 @@ const cwd = options.root;
 const force = options.force;
 const withClaude = options.withClaude;
 const legacyLayout = options.legacyLayout;
+const withHooks = options.withHooks;
 
 const layout = legacyLayout
   ? {
@@ -322,6 +327,64 @@ function ensureClaudeLink() {
   return "created";
 }
 
+function installHooks() {
+  if (!withHooks) return "skipped";
+
+  const hooksDir = join(cwd, ".claude", "hooks");
+  ensureDir(hooksDir);
+
+  const guardSrc = join(scriptDir, "baseline-guard.mjs");
+  const guardDest = join(hooksDir, "baseline-guard.mjs");
+
+  let hookStatus = "";
+  if (copyIfMissing(guardSrc, guardDest)) {
+    hookStatus = "installed";
+  } else {
+    hookStatus = "already-exists";
+  }
+
+  // Merge Stop hook into settings.json
+  const settingsPath = join(cwd, ".claude", "settings.json");
+  let settings = {};
+  if (existsSync(settingsPath)) {
+    try {
+      settings = JSON.parse(readFileSync(settingsPath, "utf8"));
+    } catch {
+      settings = {};
+    }
+  }
+
+  const hookEntry = {
+    hooks: [
+      {
+        type: "command",
+        command: 'node "$CLAUDE_PROJECT_DIR/.claude/hooks/baseline-guard.mjs"',
+        timeout: 10,
+      },
+    ],
+  };
+
+  if (!settings.hooks) settings.hooks = {};
+  if (!settings.hooks.Stop) settings.hooks.Stop = [];
+
+  const alreadyConfigured = settings.hooks.Stop.some((entry) => {
+    if (!entry.hooks) return false;
+    return entry.hooks.some(
+      (h) => h.type === "command" && h.command && h.command.includes("baseline-guard.mjs"),
+    );
+  });
+
+  if (!alreadyConfigured) {
+    settings.hooks.Stop.push(hookEntry);
+    writeFileSync(settingsPath, JSON.stringify(settings, null, 2) + "\n");
+    if (hookStatus === "already-exists") hookStatus = "settings-merged";
+  } else {
+    if (hookStatus === "already-exists") hookStatus = "already-configured";
+  }
+
+  return hookStatus;
+}
+
 const created = [];
 
 for (const dir of [
@@ -378,11 +441,13 @@ Surveys live in \`${layout.surveyDir}/\`; audits live in \`${layout.auditDir}/\`
 
 const agentsStatus = upsertAgents();
 const claudeStatus = ensureClaudeLink();
+const hooksStatus = installHooks();
 
 console.log("Compass Workflow initialized.");
 console.log(`Layout: ${layout.name}`);
 console.log(`AGENTS.md: ${agentsStatus}`);
 console.log(`CLAUDE.md: ${claudeStatus}`);
+console.log(`Hooks: ${hooksStatus}`);
 if (created.length) {
   console.log("\nCreated/updated:");
   created.forEach((p) => console.log(`  - ${p}`));

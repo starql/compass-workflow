@@ -217,6 +217,42 @@ metadata:
 
 若脚本缺失，提示用户并提供运行 `init-compass` 或复制脚本的选项。
 
+## Hook 兜底机制
+
+罗盘提供 Stop 事件 hook（`baseline-guard.mjs`），在对话收尾时自动检测漂移风险：
+
+**工作原理：**
+- 遍历所有 baseline 的 `baseline-paths` 元数据
+- 对比 `git status` 未提交改动
+- 若某模块源码有改动但基线未同步 → 提醒用户 `/sync`
+- 智能静默：进行中 cut 声明的模块（`<!-- baseline-module: <模块> -->`）不会被 nag
+- 失败开放：任何异常静默 exit 0，绝不卡用户
+
+**安装：** 运行 `init-compass --with-hooks` 即可：
+1. 复制 `baseline-guard.mjs` 到 `.claude/hooks/`
+2. 合并 Stop hook 配置到 `.claude/settings.json`（不覆盖已有配置）
+
+配置效果（`.claude/settings.json`）：
+```json
+{
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/baseline-guard.mjs\"",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}
+```
+
+**注意：** hook 是兜底提醒，不是强制拦截。用户若表示先不 sync，照办即可。hook 不会自动执行 `/sync`、不会修改基线或代码。
+
 ## 与 Superpowers 的协作
 
 默认工作流 = 罗盘 + Superpowers。OpenSpec 不是默认流程，除非项目显式采用。
