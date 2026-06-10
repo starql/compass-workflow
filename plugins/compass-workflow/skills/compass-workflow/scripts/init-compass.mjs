@@ -13,7 +13,7 @@ Options:
   --root <path>      Repository root to initialize. Defaults to current working directory.
   --force            Overwrite existing Compass templates.
   --claude-link      Create CLAUDE.md with @AGENTS.md when CLAUDE.md is missing.
-  --legacy-layout    Use docs/能力基线 + docs/superpowers/plans + .claude/scripts layout.
+  --legacy-layout    Use docs/能力基线 + docs/superpowers/plans layout.
   --version          Print version and exit.
 `;
 }
