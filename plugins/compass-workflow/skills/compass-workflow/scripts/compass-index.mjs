@@ -152,8 +152,8 @@ const content = `# Compass Index
 
 ## How To Read This
 
-- \`baselines/\` are live current truth and should stay fresh.
-- \`cuts/\` are active implementation intent.
+- \`baselines/\` are current implementation state and should stay valid.
+- \`cuts/\` are active slice plans.
 - \`cuts/archive/\`, \`surveys/\`, and \`audits/\` are dated snapshots and may naturally become stale.
 - Drift column format: \`fresh\`, \`drift <commits>c/<worktree-files>w\`, \`no paths\`, or \`check failed\`.
 
@@ -163,9 +163,9 @@ const content = `# Compass Index
 |---|---|---:|---|---|
 ${baselineRows}
 
-## Active Cuts
+## Active Slices
 
-| Module | Cut | Current | Next |
+| Module | Slice | Current | Next |
 |---|---|---|---|
 ${cutRows}
 
@@ -173,7 +173,7 @@ ${cutRows}
 
 - Surveys: ${surveys.length} file(s) in \`${layout.surveyDir}/\`
 - Audits: ${audits.length} file(s) in \`${layout.auditDir}/\`
-- Archived cuts: ${archivedCuts.length} file(s) in \`${layout.cutArchiveDir}/\`
+- Archived slices: ${archivedCuts.length} file(s) in \`${layout.cutArchiveDir}/\`
 
 ## Commands
 
@@ -181,6 +181,11 @@ ${cutRows}
 node ${layout.scriptDir}/compass-index.mjs --write
 node ${layout.scriptDir}/baseline-drift-check.mjs
 node ${layout.scriptDir}/baseline-freshness.mjs <module>
+node ${layout.scriptDir}/compass-doctor.mjs
+node ${layout.scriptDir}/compass-baseline-lint.mjs
+node ${layout.scriptDir}/compass-new-baseline.mjs --module <module> --paths <path>
+node ${layout.scriptDir}/compass-new-cut.mjs --module <module> --topic <topic>
+node ${layout.scriptDir}/compass-survey-stats.mjs
 \`\`\`
 `;
 

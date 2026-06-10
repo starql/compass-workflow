@@ -1,6 +1,6 @@
 {
   "name": "gylc",
-  "description": "Compass Workflow marketplace for Claude Code",
+  "description": "面向 Claude Code 的罗盘工作流 marketplace",
   "owner": {
     "name": "starql",
     "email": "work_star@163.com"
@@ -8,8 +8,8 @@
   "plugins": [
     {
       "name": "compass-workflow",
-      "description": "A Compass workflow for AI coding projects: module truth, scoped cuts, drift audits, and sync back to repository docs.",
-      "version": "0.2.2",
+      "description": "面向 AI 编码长项目的导航工作流：维护模块当前实现状态、变更切片、漂移审计和 Claude Code Stop hook 兜底提醒。",
+      "version": "0.2.3",
       "source": "./plugins/compass-workflow",
       "author": {
         "name": "starql",

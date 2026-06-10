@@ -1,6 +1,6 @@
 # Compass Workflow（罗盘工作流）
 
-给 AI 编码长项目使用的项目导航系统——把「当前真相」与「计划意图」分离，让 AI 在长项目里不靠记忆和猜测工作。
+给 AI 编码长项目使用的项目导航系统——把「当前实现状态」与「计划意图」分离，让 AI 在长项目里不靠记忆和猜测工作。
 
 ## 解决什么问题
 
@@ -10,25 +10,25 @@
 
 > 代码是现实，plan 是愿望，文档是历史，AI 记忆是幻觉，人也不确定哪个能信。
 
-罗盘的答案：**把「当前真相」写进仓库。每次改动先看真相，改完再把新真相写回去。**
+罗盘的答案：**把「当前实现状态」写进仓库。每次改动先看基线，改完再把新的代码状态写回去。**
 
-## 五个命令
+## 五个动作
 
-| 命令 | 干什么 |
+| 动作 | 干什么 |
 |---|---|
-| `/探查 [范围]` | 陌生/失控项目广浅探查，产出模块全景和第一基线靶子 |
-| `/基线 <模块>` | 建立/更新模块当前真相（以代码为唯一现实） |
-| `/切口 <模块> [切口]` | 从基线差距/债务挑一刀，写带验收清单的实施 plan |
-| `/同步 <模块>` | 实施后回写基线并归档 plan——工作流命门 |
-| `/审计 <模块>` | 只读核对基线断言 vs 代码现实，产出漂移报告 |
+| 探查 | 陌生或高风险项目的模块扫描，产出模块报告和第一份基线建议 |
+| 基线 | 建立/更新模块当前实现状态（以代码为唯一依据） |
+| 切片 | 从基线差距/债务划出一个可控变更单元，写带验收清单的实施 plan |
+| 同步 | 实施后回写基线并归档切片 plan |
+| 审计 | 只读核对基线断言 vs 代码状态，产出一致性报告 |
 
 一句话区分：
 
-> 基线 = 当前地图，切口 = 施工方案，同步 = 施工后更新地图，审计 = 检查地图有没有过期，探查 = 迷路时先看全局。
+> 基线 = 当前地图，切片 = 可控变更单元，同步 = 施工后更新地图，审计 = 检查地图有没有过期，探查 = 迷路时先看全局。
 
 ## 安装
 
-罗盘建议全局安装到日常使用的 agent 环境里。项目级采用通过 `init-compass` 按项目决定。
+罗盘建议作为插件安装到日常使用的 agent 环境里。项目级采用通过 `init-compass` 按项目决定。
 
 ### Claude Code Plugin
 
@@ -71,34 +71,20 @@ gh auth setup-git
 export GH_TOKEN=...
 ```
 
-### Codex Skill 直接安装
-
-```bash
-python3 ~/.codex/skills/.system/skill-installer/scripts/install-skill-from-github.py \
-  --repo starql/compass-workflow \
-  --path skills/compass-workflow
-```
-
-### 手动安装
-
-```bash
-git clone git@github.com:starql/compass-workflow.git
-mkdir -p ~/.codex/skills
-rsync -a compass-workflow/skills/compass-workflow/ ~/.codex/skills/compass-workflow/
-```
-
 ## 初始化项目
 
-在目标项目根目录对 agent 说「使用罗盘初始化这个项目」，或直接运行：
+在目标项目根目录对 agent 说「使用罗盘初始化这个项目」。这是推荐方式，Claude Code 和 Codex 插件都会从插件内找到初始化脚本。
+
+开发本仓库时，也可以直接运行源码脚本：
 
 ```bash
-node ~/.codex/skills/compass-workflow/scripts/init-compass.mjs
+node plugins/compass-workflow/skills/compass-workflow/scripts/init-compass.mjs
 ```
 
 指定目标路径：
 
 ```bash
-node ~/.codex/skills/compass-workflow/scripts/init-compass.mjs --root /path/to/project
+node plugins/compass-workflow/skills/compass-workflow/scripts/init-compass.mjs --root /path/to/project
 ```
 
 选项：
@@ -106,28 +92,33 @@ node ~/.codex/skills/compass-workflow/scripts/init-compass.mjs --root /path/to/p
 - `--force`：覆盖已有罗盘模板/脚本
 - `--claude-link`：创建 `CLAUDE.md` 并写入 `@AGENTS.md` 引用
 - `--legacy-layout`：使用旧版 `docs/能力基线/` + `docs/superpowers/plans/` 布局
-- `--with-hooks`：安装 baseline-guard hook（Stop 事件兜底检测漂移）
 
 初始化后不要立刻给所有模块建基线——要动哪个复杂模块，才给哪个模块建基线。项目陌生或已失控，先做 `/探查`。
 
+## Hook 兜底
+
+`compass-workflow` 插件自带 Stop 事件 hook：`plugins/compass-workflow/hooks/hooks.json` 会调用插件内的 `baseline-guard.mjs`，在对话收尾时检查“源码改了但能力基线没同步”的风险。
+
+旧版本曾支持通过 `init-compass --with-hooks` 安装项目级 `.claude/hooks/`。该方式已退役；旧项目若保留了 `.claude/hooks/baseline-guard.mjs` 和 `.claude/settings.json` 中对应 Stop hook，可删除它们以避免重复提醒。
+
 ## 核心概念
 
-### 基线 和 plan 的区别
+### 基线 和切片 plan 的区别
 
-| | baseline（能力基线） | plan / cut（切口计划） |
+| | baseline（能力基线） | slice plan（切片计划） |
 |---|---|---|
-| 记录什么 | 模块现在真实是什么 | 这次准备改什么 |
-| 类比 | 当前地图 | 施工方案 |
-| 能不能过期 | 不能，必须保持新鲜 | 进行中推进，完成后归档 |
+| 记录什么 | 模块当前实现状态 | 这次划出的可控变更单元 |
+| 类比 | 当前地图 | 一块边界清楚的施工区域 |
+| 能不能过期 | 不能，必须保持有效 | 进行中推进，完成后归档 |
 | 谁写 | 以代码为唯一现实 | 以基线差距为候选菜单 |
 
-baseline 最重要的规则：**只写当前真相，不写「想变成什么样」**。
+baseline 最重要的规则：**只写当前实现状态，不写「想变成什么样」**。
 
 ### 活文档 vs 历史快照
 
 | 目录 | 性质 | 过期是否正常 |
 |---|---|---|
-| `baselines/` | 活真相 | ❌ 过期是问题 |
+| `baselines/` | 当前实现状态 | ❌ 过期是问题 |
 | `cuts/` | 进行中意图 | 应推进或归档 |
 | `cuts/archive/` | 历史意图 | ✅ 允许过期 |
 | `surveys/` | 日期快照 | ✅ 允许过期 |
@@ -138,15 +129,15 @@ baseline 最重要的规则：**只写当前真相，不写「想变成什么样
 完整流程：
 
 ```text
-探查 选靶
+探查 扫描模块
   ↓
-基线 建当前真相
+基线 建当前实现状态
   ↓
-切口 选一刀并写计划
+切片 划出可控变更单元
   ↓
 implement 实施
   ↓
-同步 回写真相
+同步 回写实现状态
   ↓
 审计 需要时体检
 ```
@@ -154,7 +145,7 @@ implement 实施
 日常熟悉项目通常只需：
 
 ```text
-读 基线 → 切口 → implement → 同步
+读 基线 → 切片 → implement → 同步
 ```
 
 小 bug、小样式、一次性脚本，不需要上罗盘。
@@ -167,18 +158,24 @@ implement 实施
 docs/compass/
 ├── index.md                 # 用户查看入口，罗盘仪表盘
 ├── workflow.md              # 本项目内的罗盘说明
-├── baselines/               # 当前真相，不能随便过期
+├── baselines/               # 当前实现状态，不能随便过期
 │   └── _template.md
-├── cuts/                    # 进行中的切口计划
+├── cuts/                    # 进行中的切片 plan
 │   ├── _template.md
-│   └── archive/             # 已完成切口
-├── surveys/                 # 选靶图，日期快照
+│   └── archive/             # 已完成切片
+├── surveys/                 # 模块扫描报告，日期快照
 └── audits/                  # 审计报告，日期快照
 
 scripts/compass/
 ├── compass-index.mjs        # 刷新 index.md
 ├── baseline-freshness.mjs   # 查一个模块是否漂移
-└── baseline-drift-check.mjs # 查所有模块是否漂移
+├── baseline-drift-check.mjs # 查所有模块是否漂移
+├── compass-doctor.mjs       # 检查罗盘布局和元数据
+├── compass-baseline-lint.mjs # 检查基线是否足够具体、可审计
+├── compass-new-baseline.mjs # 创建基线草稿
+├── compass-new-cut.mjs      # 创建切片草稿
+├── compass-survey-stats.mjs # 给探查提供客观统计
+└── compass-migrate-legacy.mjs # legacy 布局迁移到 v2
 ```
 
 初始化还会创建或更新 `AGENTS.md`，写入项目级罗盘规则，让后续 agent 知道这个项目采用了罗盘。
@@ -194,10 +191,10 @@ scripts/compass/
 AI 读代码和历史文档 → 写 `docs/compass/baselines/图片生成.md` → 刷新 index → 高亮关键差距。
 
 ```
-用罗盘切口 图片生成，切口是接通真图预览
+用罗盘给图片生成写一个切片，主题是接通真图预览
 ```
 
-AI 只读 基线 → 列候选切口 → 写切口 plan → 等你确认范围。
+AI 只读基线 → 列候选切片 → 写切片 plan → 等你确认范围。
 
 实施完成后：
 
@@ -205,7 +202,7 @@ AI 只读 基线 → 列候选切口 → 写切口 plan → 等你确认范围�
 /同步 图片生成
 ```
 
-AI 更新基线、归档切口、刷新 index。
+AI 更新基线、归档切片 plan、刷新 index。
 
 ### 场景 B：不确定哪些基线 还能信
 
@@ -219,18 +216,90 @@ AI 跑 `node scripts/compass/baseline-drift-check.mjs`，告诉你哪些 fresh�
 
 这种不用罗盘。直接改。
 
+## 个人日常 OK 标准
+
+当前版本先服务个人使用，不需要为了推广、团队采购或公开生态做额外治理。日常只守住几件事：
+
+- 改插件源码、脚本、模板或 marketplace 元数据后，跑 `npm run check`。
+- 给一个目标项目初始化或升级罗盘后，跑 `node scripts/compass/compass-doctor.mjs` 看布局和元数据是否健康。
+- 写完或同步一份复杂基线后，可跑 `node scripts/compass/compass-baseline-lint.mjs` 看它是否足够具体、可审计。
+- 改动涉及已有复杂模块时，先看基线；落地后同步基线并刷新 index。
+- 发版前确保工作区只包含本次发布需要的文件，再用 `pnpm release`。
+
+## 用户从哪里看
+
+罗盘初始化到目标项目后，人类入口是：
+
+- `docs/compass/index.md`：当前罗盘仪表盘，列出基线、活跃切片、归档和漂移状态。
+- `docs/compass/baselines/`：模块当前实现状态。这里不能随便过期。
+- `docs/compass/cuts/`：正在施工的切片 plan。
+- `docs/compass/cuts/archive/`：已经完成的历史计划。
+- `docs/compass/surveys/`：模块扫描报告，属于日期快照。
+- `docs/compass/audits/`：审计报告，属于日期快照。
+
+如果你只想快速判断项目是否还在掌控内，先看 `docs/compass/index.md`。
+
+## Skill 和项目文件的边界
+
+插件里的 skill 是“方法和工具”，目标项目里的 `docs/compass/` 是“这个项目的真实地图”。
+
+```text
+插件 skill：教 agent 怎么做罗盘
+目标项目 docs/compass/baselines：记录模块当前实现状态
+目标项目 docs/compass/cuts：记录这次准备改什么
+目标项目 AGENTS.md：告诉后续 agent 这个项目采用罗盘规则
+```
+
+所以插件升级不会自动改你项目里的基线。基线永远跟着目标项目走，进 git，由项目自己负责有效性。
+
+## 在 Codex 和 Claude Code 里怎么用
+
+两边的主工作流一样：
+
+```text
+初始化项目 → 建基线 → 写切片 → 实施 → 同步 → 需要时审计
+```
+
+差异在 hook：
+
+| 环境 | 可用能力 | hook |
+|---|---|---|
+| Claude Code | 插件 skill、脚本、Stop hook | 对话收尾自动跑 `baseline-guard.mjs` 提醒漏同步 |
+| Codex | 插件 skill、脚本、默认 prompt | 当前不依赖 Stop hook，agent 按需主动跑脚本 |
+
+换句话说，Claude Code 多了一个自动兜底提醒；Codex 侧的可靠性主要来自 skill 规则和显式脚本调用。
+
+## 新人最短上手路径
+
+1. 在目标项目里说：`使用罗盘初始化这个项目`
+2. 如果项目陌生，说：`用罗盘探查这个项目`
+3. 选一个复杂模块，说：`给 <模块> 建立能力基线`
+4. 准备动手时，说：`用罗盘给 <模块> 写一个切片，主题是 <本次变更>`
+5. 实施完成后，说：`同步 <模块> 的基线`
+6. 不确定文档是否可信时，说：`审计 <模块> 的基线`
+
+最短心法：
+
+```text
+基线 = 当前地图
+切片 = 可控变更单元
+同步 = 施工后更新地图
+审计 = 检查地图有没有过期
+探查 = 迷路时先看全局
+```
+
 ### 决策表
 
 | 当前任务 | 推荐做法 |
 |---|---|
 | 小 bug / 小样式 / 一次性脚本 | 直接做 |
 | 准备改复杂已有模块，但不知道现状 | 罗盘基线 |
-| 项目很陌生，不知道第一刀打哪 | 罗盘探查 |
-| 从基线里挑一个小重构 / 小修复切口 | 罗盘切口 |
+| 项目很陌生，不知道先管哪个模块 | 罗盘探查 |
+| 从基线里挑一个小重构 / 小修复单元 | 罗盘切片 |
 | 模糊的新功能想法，需要聊清楚 | Superpowers brainstorming |
 | 已有 spec，需要详细实施步骤 | Superpowers writing-plans |
-| 改 API contract / 数据模型 / 跨模块行为 | 基线 + Superpowers + 切口 |
-| 做完一刀，代码现实变了 | 罗盘同步 |
+| 改 API contract / 数据模型 / 跨模块行为 | 基线 + Superpowers + 切片 |
+| 做完一个切片，代码状态变了 | 罗盘同步 |
 | 不确定基线能不能信 | 罗盘审计 |
 | 想看整体健康度 | compass-index / baseline-drift-check |
 
@@ -238,17 +307,26 @@ AI 跑 `node scripts/compass/baseline-drift-check.mjs`，告诉你哪些 fresh�
 
 脚本主要给 AI agent 用，用户不需要天天手动操作。
 
-| 脚本 | 用途 | 何时运行 |
-|---|---|---|
-| `init-compass.mjs` | 初始化罗盘环境 | 项目第一次接入 |
-| `compass-index.mjs --write` | 刷新仪表盘 | 基线/切口/同步 后 |
-| `baseline-freshness.mjs <模块>` | 单模块漂移检查 | 审计时 |
-| `baseline-drift-check.mjs` | 全局漂移检查 | 问整体健康度时 |
-| `baseline-guard.mjs` | Stop hook 兜底 | 对话收尾自动触发 |
+你也可以用自然语言触发方式，不必记脚本名。
+
+| 脚本 | 用途 | 何时运行 | 自然语言触发方式 |
+|---|---|---|---|
+| `init-compass.mjs` | 初始化罗盘环境 | 项目第一次接入 | `使用罗盘初始化这个项目` |
+| `compass-index.mjs --write` | 刷新仪表盘 | 基线/切片/同步 后 | `刷新罗盘首页` |
+| `baseline-freshness.mjs <模块>` | 单模块漂移检查 | 审计时 | `审计 <模块> 的基线` |
+| `baseline-drift-check.mjs` | 全局漂移检查 | 问整体健康度或哪些基线还能信时 | `检查哪些基线过期` |
+| `baseline-guard.mjs` | Stop hook 兜底 | 随插件级 hook 在对话收尾触发 | 自动触发，不需要手动说 |
+| `compass-doctor.mjs` | 罗盘健康检查 | 初始化后、升级后、感觉项目布局不对时 | `检查这个项目的罗盘健康度` |
+| `compass-baseline-lint.mjs` | 基线质量检查 | 写完/同步基线后，检查元数据、占位符、核心章节和可测行为契约 | `用罗盘检查这个项目的基线质量` / `用罗盘 lint 一下基线` |
+| `compass-new-baseline.mjs` | 创建基线草稿 | 建新模块基线时，自动补元数据占位 | `给 <模块> 建立能力基线` |
+| `compass-new-cut.mjs` | 创建切片草稿 | 写新切片时，避免手写模板漏元数据 | `给 <模块> 写一个切片，主题是 <主题>` |
+| `compass-survey-stats.mjs` | 探查统计 | `/探查` 前收集文件数、行数、churn、测试和巨石文件 | `用罗盘探查这个项目` |
+| `compass-migrate-legacy.mjs` | 旧布局迁移 | 从 `docs/能力基线` / `docs/superpowers/plans` 迁到 `docs/compass` | `把旧罗盘布局迁移到 v2` |
 
 发版不用记版本号：
 
 ```bash
+pnpm check          # JSON + 插件结构 + smoke tests
 pnpm release        # patch 升版 + commit + tag
 pnpm release:minor  # minor 升版
 pnpm release:major  # major 升版
@@ -264,38 +342,34 @@ pnpm release:major  # major 升版
 |---|---|---|
 | 现实层 | 这个模块现在真实是什么？ | 罗盘基线 / 审计 / 同步 |
 | 设计/计划层 | 想法怎么聊清楚，实施怎么拆步骤？ | Superpowers brainstorming / spec / writing-plans |
-| 切口层 | 这次先做哪一刀，边界和验收是什么？ | 罗盘切口 |
+| 切片层 | 这次先做哪个可控变更单元，边界和验收是什么？ | 罗盘切片 |
 
 OpenSpec 不默认启用，只在需要正式 spec governance 时再考虑。
 
 ## 三条铁律
 
-1. **基线只写当前真相，不写愿望。**
-2. **切口只读基线，不提前改真相。**
-3. **同步把改完后的现实写回基线。**
+1. **基线只写当前实现状态，不写愿望。**
+2. **切片只读基线，不提前改基线。**
+3. **同步把改完后的代码状态写回基线。**
 
 三条守住，罗盘就不会变成另一堆会过期的 plan。
 
 ## 仓库结构（贡献者视角）
 
 ```text
-skills/compass-workflow/          # Skill 规范源码（主编辑目标）
-  SKILL.md                        # Skill 定义与触发规则
-  agents/openai.yaml              # Codex agent 配置
-  references/                     # 长文参考文档
-    introduction.md               # 入门指南（即本文档来源）
-    workflow.md                   # 工作流参考
-    templates.md                  # 模板参考
-    migration-guide.md            # 新仓库接入指南（英文）
-  scripts/                        # 确定性脚本
-
-plugins/compass-workflow/         # Plugin 分发层
+plugins/compass-workflow/         # 插件源码与分发包（唯一编辑目标）
   .claude-plugin/plugin.json      # Claude Code plugin 清单
   .codex-plugin/plugin.json       # Codex plugin 清单
-  skills/compass-workflow/        # 从 skills/ 同步的副本（修改 skills/ 后需同步）
+  hooks/hooks.json                # Claude Code 插件级 Stop hook
+  skills/compass-workflow/        # 插件内 skill
+    SKILL.md                      # Skill 定义与触发规则
+    agents/openai.yaml            # Codex agent 配置
+    references/                   # 长文参考文档
+    scripts/                      # 确定性脚本
 
 .claude-plugin/marketplace.json   # Claude Code marketplace 注册
 .agents/plugins/marketplace.json  # Codex marketplace 注册
+scripts/check.mjs                 # 双端插件零依赖检查
 ```
 
 Skill 是罗盘引擎，目标仓库里的 `docs/compass/` 才是地图。

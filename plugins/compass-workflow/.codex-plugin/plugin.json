@@ -1,7 +1,7 @@
 {
   "name": "compass-workflow",
-  "version": "0.2.2",
-  "description": "A Compass workflow for AI coding projects: module truth, scoped cuts, drift audits, and sync back to repository docs.",
+  "version": "0.2.3",
+  "description": "面向 AI 编码长项目的导航工作流：把模块当前实现状态、变更切片和漂移审计分开管理，避免跨会话失忆和文档过期。",
   "author": {
     "name": "starql",
     "email": "work_star@163.com",
@@ -15,24 +15,31 @@
     "baseline",
     "ai-coding",
     "workflow",
-    "drift-control"
+    "drift-control",
+    "luopan",
+    "罗盘",
+    "能力基线",
+    "漂移审计"
   ],
   "skills": "./skills/",
   "interface": {
-    "displayName": "Compass Workflow",
-    "shortDescription": "Module truth, scoped cuts, and drift control",
-    "longDescription": "Use Compass Workflow to keep long-running AI coding projects oriented: initialize repository docs and scripts, maintain module baselines as current truth, choose small cuts, audit drift, and sync reality back after implementation.",
+    "displayName": "罗盘工作流",
+    "shortDescription": "长项目防失忆：基线、切片与漂移审计",
+    "longDescription": "罗盘工作流帮助 Claude Code 和 Codex 在长期 AI 编码项目里保持方向：初始化项目罗盘文档和脚本，把模块能力基线作为当前实现状态，基于基线划出小而可控的变更切片，用审计和 hook 提醒发现漂移，并在实现后把新的代码状态同步回仓库。",
     "developerName": "starql",
-    "category": "Coding",
+    "category": "开发者工具",
     "capabilities": [
-      "Interactive",
-      "Read",
-      "Write"
+      "交互",
+      "读取",
+      "写入"
     ],
     "defaultPrompt": [
       "使用罗盘初始化这个项目",
+      "用罗盘探查这个项目，建议第一份能力基线建哪里",
       "给这个模块建立能力基线",
-      "审查这个模块的罗盘是否漂移"
+      "基于这个模块的基线写一个切片计划",
+      "审查这个模块的罗盘是否漂移",
+      "检查这个项目的罗盘健康度"
     ]
   }
 }

@@ -7,7 +7,7 @@
 //   node scripts/release.mjs <explicit-version> [--dry-run]
 //   pnpm release                          (= --patch)
 import { execSync } from "node:child_process";
-import { readFileSync, writeFileSync, copyFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -56,13 +56,6 @@ function replaceVersion(filePath, pattern, replacement) {
   return true;
 }
 
-function syncFile(src, dest) {
-  const destAbs = join(repoRoot, dest);
-  const srcAbs = join(repoRoot, src);
-  if (!dryRun) copyFileSync(srcAbs, destAbs);
-  console.log(`  ${dryRun ? "[DRY RUN] " : ""}sync: ${src} → ${dest}`);
-}
-
 function run(cmd) {
   console.log(`  $ ${cmd}`);
   if (!dryRun) execSync(cmd, { cwd: repoRoot, stdio: "inherit" });
@@ -70,6 +63,13 @@ function run(cmd) {
 
 const label = level ? `${level} (${currentVersion} → ${newVersion})` : `${currentVersion} → ${newVersion}`;
 console.log(`\nBumping ${label}${dryRun ? " (dry run)" : ""}\n`);
+
+const initialStatus = execSync("git status --porcelain", { cwd: repoRoot, encoding: "utf8" }).trim();
+if (initialStatus && !dryRun) {
+  console.error("Working tree is not clean. Commit or stash changes before running release.");
+  console.error(initialStatus);
+  process.exit(1);
+}
 
 // 1. Update version source of truth and downstream files
 const versionPattern = new RegExp(
@@ -85,14 +85,15 @@ replaceVersion(".claude-plugin/marketplace.json", versionPattern, `"version": "$
 const initVersionPattern = new RegExp(
   `const VERSION = "${currentVersion.replace(/\./g, "\\.")}"`,
 );
-replaceVersion("skills/compass-workflow/scripts/init-compass.mjs", initVersionPattern, `const VERSION = "${newVersion}"`);
-
-// 3. Sync skills/ → plugins/
-console.log("");
-syncFile(
-  "skills/compass-workflow/scripts/init-compass.mjs",
+replaceVersion(
   "plugins/compass-workflow/skills/compass-workflow/scripts/init-compass.mjs",
+  initVersionPattern,
+  `const VERSION = "${newVersion}"`,
 );
+
+// 3. Verify bundle before committing.
+console.log("");
+run("npm run check");
 
 // 4. Git operations
 console.log("");
@@ -100,9 +101,23 @@ const changed = execSync("git status --porcelain", { cwd: repoRoot, encoding: "u
 if (!changed) {
   console.log("No changes to commit.");
 } else {
-  run(`git add -A`);
+  run(
+    [
+      "git add",
+      "package.json",
+      ".claude-plugin/marketplace.json",
+      "plugins/compass-workflow/.claude-plugin/plugin.json",
+      "plugins/compass-workflow/.codex-plugin/plugin.json",
+      "plugins/compass-workflow/hooks",
+      "plugins/compass-workflow/skills/compass-workflow",
+    ].join(" "),
+  );
   run(`git commit -m "chore: bump version to ${newVersion}"`);
   run(`git tag v${newVersion}`);
-  console.log(`\nDone. Tag v${newVersion} created locally.`);
-  console.log(`Push with: git push origin main --tags`);
+  if (dryRun) {
+    console.log(`\nDry run complete. Tag v${newVersion} would be created locally.`);
+  } else {
+    console.log(`\nDone. Tag v${newVersion} created locally.`);
+    console.log(`Push with: git push origin main --tags`);
+  }
 }

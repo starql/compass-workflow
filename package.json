@@ -1,9 +1,10 @@
 {
   "name": "compass-workflow",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "private": true,
   "description": "Compass Workflow — AI 编码长项目导航系统",
   "scripts": {
+    "check": "node scripts/check.mjs",
     "release": "node scripts/release.mjs --patch",
     "release:patch": "node scripts/release.mjs --patch",
     "release:minor": "node scripts/release.mjs --minor",

@@ -6,9 +6,10 @@
 
 ```bash
 node scripts/compass/compass-index.mjs --write
+node scripts/compass/compass-baseline-lint.mjs
 ```
 
-不要手动维护首页的大表格——从基线元数据和活跃 cut 重新生成。
+不要手动维护首页的大表格——从基线元数据和活跃 cut 重新生成。写完或同步基线后，可用 `compass-baseline-lint.mjs` 检查它是否足够具体、可审计。
 
 ## 基线模板
 
@@ -20,7 +21,7 @@ node scripts/compass/compass-index.mjs --write
 <!-- verified-at: <YYYY-MM-DD> -->
 <!-- code-anchor: <代码 commit hash 或 none> -->
 
-> 本文档是 <模块> 的当前真相，不是历史意图。
+> 本文档记录 <模块> 的当前实现状态，不是历史意图。
 > 任何 agent 改这个模块前必须先读本文档。
 >
 > 维护规则：模块改动后，跑 `/同步 <模块>`。
@@ -48,7 +49,7 @@ node scripts/compass/compass-index.mjs --write
 明确不保证：
 - ...
 
-## 三、当前真实状态与差距
+## 三、当前实现状态与差距
 
 1. **预期 / 设计意图** → **实际代码真相**
 
@@ -65,10 +66,10 @@ node scripts/compass/compass-index.mjs --write
 1. <债务> - 影响
 ```
 
-## 切口 Plan 模板
+## 切片 Plan 模板
 
 ```md
-# <模块> <切口主题>
+# <模块> <切片主题>
 
 <!-- baseline-module: <基线文件名或模块 id> -->
 
@@ -77,14 +78,14 @@ node scripts/compass/compass-index.mjs --write
 
 ## 目标
 
-<一句话描述这一刀完成后什么会变>
+<一句话描述这个切片完成后什么会变>
 
 ## 范围
 
-这一刀做：
+本切片做：
 1. ...
 
-这一刀明确不做：
+本切片明确不做：
 - ... - 延后原因
 
 ## 技术方案

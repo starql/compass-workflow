@@ -1,291 +1,189 @@
 ---
 name: compass-workflow
-description: 当用户提到罗盘、compass workflow、能力基线、baseline、cut、sync、survey、audit 时使用；用于初始化或运作一个将「当前真相」与「计划意图」分离的长期 AI 编码项目工作流——通过能力基线记录模块真相、切口 plan 控制变更范围、审计与同步防止漂移。
+description: 当用户提到罗盘、compass workflow、能力基线、baseline、切片、slice、cut、sync、survey、audit、基线质量、baseline lint、可审计，或要初始化、维护、审计长期 AI 编码项目的模块实现状态时使用。
 metadata:
-  short-description: 为长期 AI 编码项目维护模块真相与可控切口
+  short-description: 为长期 AI 编码项目维护模块状态与变更切片
 ---
 
 # 罗盘工作流
 
-## 核心理念
+罗盘用于长期 AI 编码项目：把「当前实现状态」和「计划意图」分开，让 agent 先确认代码状态，再划出一个边界清晰、可验证、能收口的变更切片，最后把实现后的状态同步回仓库。
 
-长期 AI 编码项目的最大敌人是「跨会话掌控感丢失」——下次打开对话时，agent 不知道模块现在到底是什么样。罗盘工作流把这件事拆成四层：
+核心分层：
 
-- **当前真相**：模块能力基线，存在仓库里，代码什么样就写成什么样。
-- **意图**：spec 和 plan，记录「想变成什么样」。
-- **执行**：一次只切一刀，小而内聚。
-- **防漂移**：改完回写基线，定期审计。
+- **基线**：模块当前实现状态，代码是唯一依据。
+- **切片**：一次从复杂模块中划出的可控变更单元，只记录范围、非范围、实施步骤和验收。
+- **同步**：实现后回写基线并归档切片 plan。
+- **审计**：只读核对基线与代码是否一致。
+- **探查**：项目陌生或失控时，先做模块扫描。
 
-仓库是真相的唯一来源。本 skill 教工作流；项目存储实际的基线、plan、hooks、脚本。
+## 启动检查
 
-## 启动时先探查
-
-本 skill 触发时，先检查目标仓库已有的罗盘文件：
+触发本 skill 后，先查看目标仓库是否已有罗盘文件：
 
 - `AGENTS.md`
-- `docs/compass/`、`docs/compass/index.md`、`docs/compass/baselines/`、`docs/compass/cuts/`
-- `docs/能力基线/`
-- `docs/engineering/能力基线工作流.md`
+- `docs/compass/index.md`
+- `docs/compass/baselines/`
+- `docs/compass/cuts/`
+- `docs/能力基线/`（legacy）
 - `.claude/commands/{survey,baseline,cut,sync,audit}.md`
-- `scripts/compass/baseline-freshness.mjs` 或 `.claude/scripts/baseline-freshness.mjs`
-- `scripts/compass/baseline-drift-check.mjs` 或 `.claude/scripts/baseline-drift-check.mjs`
+- `scripts/compass/` 或 `.claude/scripts/`
 
-若项目已有本地命令，以本地命令为准；若存在冲突，告知用户并以 `AGENTS.md` 为准。
+若项目已有本地规则或命令，优先遵守项目文件。若本 skill 与 `AGENTS.md` 冲突，以目标项目的 `AGENTS.md` 为准。
 
-## 运作规则
+## 何时使用
 
-1. 改已有模块前，先读它的基线。没有基线且模块非平凡，先 `/基线` 建。
-2. 跨多文件 / 改数据模型 / 改 contract / 改路由，必须先 `/cut` 出 plan，用户确认后再实施。
-3. 改完必须 `/同步` 回写基线并归档 plan。漏了 sync，基线漂移失效。
-4. 基线只记当前真相，不记「想变成什么样」。
-5. `/cut` 对基线只读——plan 引用基线条目，不复制内容。
-6. 切口小而内聚，带验收清单；宁可多刀，不一大刀。
-7. 用脚本计算漂移，不靠记忆估计新鲜度。
+使用罗盘：
 
-## 命令详解
+- 接手陌生或已经失控的项目。
+- 准备修改已有复杂模块，但不确定当前实现行为。
+- 变更跨文件、数据模型、接口 contract、路由、权限、持久化或跨模块行为。
+- 用户询问 baseline、切片、slice、cut、sync、survey、audit、文档漂移、基线是否过期、基线质量、baseline lint、基线是否可审计。
 
----
+不要使用罗盘：
 
-### `/探查 [范围]` — 陌生/失控项目的第 0 步
+- 小 bug、小样式、一次性脚本、纯机械改名。
+- 用户明确要求直接改，且变更范围很小。
+- 仓库没有长期维护价值。
 
-**定位：广、浅、一次性**——产出「模块全景 + 失控度排序」选靶图。不建基线、不深挖、不写 plan。只到「一句话职责 + 失控信号」为止。
+## 五个动作
 
-**适用条件**：接手陌生 / 已失控的项目，或自己写到记不清的老项目。自己从零起、边界清楚的项目跳过本步，直接 `/基线`。
+### 探查
 
-**执行步骤：**
+陌生或维护风险高的项目第 0 步。只做广浅扫描，产出模块扫描报告和第一份基线建议。不要建基线，不写实施方案。
 
-1. **抓硬失控信号**（用 git/find，先有客观数据再派 agent）：
-   - 各代码区规模（文件数、行数）、git 提交速度与时间跨度
-   - 近期各目录改动热度（`git log --since --name-only` 按路径前缀统计 commit 触达次数）
-   - 文件级 churn top N（最不稳定的热点文件）
-   - 测试覆盖分布（哪些区有测试、哪些核心区裸奔）
-   - `docs/archive`、superseded 等反复推翻的痕迹；根目录调试残留（截图堆/临时脚本）
-   - 巨石文件（超大单文件 = 黑盒高发地）
+输出建议：
 
-2. **派 Explore agent 并行摸各区**（按上一步的规模/热度切分，每区一个）：只要「一句话职责 / 入口文件 / 黑盒度信号（有无测试、超大文件、重构痕迹、双份漂移）」。明确告诉 agent 浅读即可、不要深挖实现。
+- 模块名
+- 一句话职责
+- 主目录/入口
+- 维护风险信号
+- 可理解性风险
+- 建议优先级
 
-3. **产出选靶图**，写给用户或落 `docs/compass/surveys/选靶图-<日期>.md`：
-   - **顶部**：整体健康度判断（速度/调试残留/巨石/测试不对称/结构债，一句话定性震中在哪）
-   - **表格**：模块 | 一句话职责 | 主目录 | 入口 | 失控信号 | 黑盒度（高/中/低）| 优先级（P0/P1/P2）。按失控度排序
-   - **末尾**：建议第一刀 `/基线` 打 X，理由落在客观信号上
+需要细节时读 `references/workflow.md`。
 
-4. **交付**：让用户挑第一个 `/基线` 靶子。不建基线、不提重构方案——只给地图、定下一刀。
+需要客观统计时优先跑：
 
-> 滑坡警告：`/探查` 是导航层，`/基线` 是真相层——别混。不要顺手给每个模块写基线，退回全项目普查。
-
----
-
-### `/基线 <模块>` — 建立/更新模块当前真相档案
-
-**定位**：为模块建立或更新能力基线。以代码为唯一现实，历史 plan/spec 只当意图参考。
-
-**执行步骤：**
-
-1. **定位模块边界**：一个模块 = 能用一句话指代、有相对独立入口、一次重构会话 hold 得住的范围。不必和代码目录严格对齐。定下边界后，找出它在前端和后端的代码主目录、对外路由/页面入口、相关数据模型。
-   - **务必在基线顶部写机器可读元数据**（见 `_template.md`）：
-     - `baseline-id`：稳定标识，跨文件引用用
-     - `baseline-paths`：基线管辖的源码路径前缀，让 sync 兜底 hook 判断「源码改了但基线没同步」
-     - `verified-at`：最后核对日期
-     - `code-anchor`：基线描述的代码 commit hash，让 audit/freshness 确定性计算漂移。漏标 = 对应护栏失效
-
-2. **多路实摸**（可并行派 agent）：后端实现链路、前端交互、历史设计意图（`docs/superpowers/{plans,specs}/` 里相关文档）。**铁律：以代码为现实，历史 plan/spec 只当意图参考。** 必要时去查实际配置（`.env`）、数据来验证，不要只读代码就下结论。
-
-3. **重点挖「意图与现实的差距」**：找出「声明了但不生效 / 默认关闭 / 从没接通 / 静默失败」这类坑。
-
-4. **产出 / 更新基线**：严格按项目 `docs/compass/baselines/_template.md` 的六块结构，写到 `docs/compass/baselines/<模块中文名>.md`：
-   - 第一节：模块定位
-   - 第二节：行为契约（「当 X → 应 Y」，可测的标 `[可测]`）
-   - 第三节：当前真实状态与差距
-   - 第四节：数据模型
-   - 第五节：历史决策
-   - 第六节：技术债 / 脆弱点
-   - 若文件已存在：更新对应条目，不要整体覆盖；更新顶部 `verified-at` / `code-anchor` 和正文「最后核对」
-
-5. **交付**：向用户高亮最关键的 2-3 条差距，请用户做**产品判断**（「该不该这样」），不是凭记忆核对「是不是这样」。不要在这一步就提议重构。
-
----
-
-### `/切口 <模块> [主题]` — 基于基线挑切口写实施 plan
-
-**定位**：从基线差距/技术债中挑一刀，写带验收清单的实施 plan。**对基线只读，唯一可写产物是 plan 文件。**
-
-**硬约束（违反即破坏方法论）：**
-1. **基线只读**：本命令只能读 `docs/compass/baselines/`，严禁修改。哪怕发现基线某句不对，也不准在这里改。基线只有 `/基线`（建档）和 `/同步`（收工回写）能动——因为只有那两步会先把代码从头实摸一遍再落笔。中途改基线 = 把还没发生的事提前写进真相档案。
-2. **唯一可写产物 = plan 文件**（`docs/compass/cuts/`）。plan 里不复制基线内容，只引用（写「见基线第三节债 #2」）——否则真相出现两份、必然漂移。
-3. 若读基线时发现它确实过期 / 有错：不要在 `/cut` 里改，在交付时提示用户改完先跑 `/基线` 或 `/同步` 修基线，再回来 `/cut`。
-
-**执行步骤：**
-
-1. **先读基线**：`docs/compass/baselines/<模块>.md`。没有就提示用户先跑 `/基线 <模块>`，不要硬写。
-
-2. **列候选切口菜单**：从基线「第三节差距 + 第六节技术债」提取所有未解决项，逐条评估：
-   - **[独立性]**：能否一刀内闭环、不牵连其它模块
-   - **[价值]**：对掌控感/正确性的影响
-   - **[风险]**：改坏面有多大
-   按建议优先级排成菜单交用户挑。列菜单，不替用户拍板。可就菜单和用户头脑风暴发散新切口，但发散产物不写进基线——选定后落进本次 plan 的「技术方案 / 背景」。
-
-3. **选定一刀**：以用户指定 / 勾选的为准。一刀只做一件事，小而内聚，宁可多刀、不一大刀。不替用户扩大范围。
-
-4. **写 plan**：按 `docs/compass/cuts/_template.md` 结构，落到 `docs/compass/cuts/<今天日期>-<模块>-<主题>.md`。必须包含：
-   - **范围**：「这一刀做」+「明确不做（后续刀，登记在案）」——边界写死，防范围爆炸
-   - **技术方案**：引用基线数据模型与历史决策约束，别推翻踩过坑的决策
-   - **任务拆分**：微任务，带文件 `path:line`
-   - **顶部 `<!-- baseline-module: <模块> -->` 标注**：施工期间 sync 兜底 hook 对该模块静默，`/同步` 归档后自动恢复监管
-   - **进度区**：大任务做一半换对话时靠它接上
-   - **✅ 验收清单**：主动列出正常路径 + 边界 + 失败 + 不回归场景。可测的标 `[可测]`
-   - 末尾留「阶段 N · 回写基线（`/同步`）」
-
-5. **交付**：请用户审范围（切口大小、「不做」边界、验收清单有无遗漏），确认后才进实施。不要替用户扩大范围，不要确认前就写代码。
-
----
-
-### 实施 plan
-
-用户确认 `/cut` 的 plan 后，按 plan 的任务拆分逐步实施。遵守项目规则（测试、lint、commit、审批）。
-
-**完成标准**：所有验收清单项通过。不要顺手重构 plan 范围外的代码。
-
----
-
-### `/同步 <模块>` — 回写基线 + 归档 plan
-
-**定位**：整套工作流的命门——基线必须反映实施后的现状。漏了就漂移失效。
-
-**两种用法：**
-- **即时 sync（默认）**：在改完的同一对话里直接 `/同步 <模块>`——手上有这次 diff 和上下文，能映射回基线条目。别拖到换对话。
-- **补录 sync（跨对话）**：改在 A 对话、sync 在 B 对话时，B 没有上下文，必须给锚点：`/同步 <模块> 基于 docs/compass/cuts/archive/<plan>`，或指一段 commit 范围，让 agent 读 diff 再回写。
-
-**执行步骤：**
-
-1. **回顾改动**：本次实施（对照刚执行的 plan）到底改了什么——行为、实现链路、数据模型、配置。
-
-2. **回写基线** `docs/compass/baselines/<模块>.md`，逐节同步：
-   - 第二节行为契约：新增/变更的「当 X → 应 Y」补上或更新
-   - 第三节真实状态：已解决的差距标「✅ 已解决（日期）」或移除；新引入的现实补上
-   - 第四节数据模型：schema 变了就更新
-   - 第六节技术债：已消除的划掉，新欠的债登记
-   - 更新顶部 `verified-at` / `code-anchor`，并更新正文「最后核对」日期与代码 commit hash
-
-3. **归档 plan**：把对应 `docs/compass/cuts/<日期>-<主题>.md` 移到 `docs/compass/cuts/archive/`
-
-4. **提交纪律**（消灭基线声称已落地、代码却没 commit 的悬空风险）：
-   - **先落代码 commit**：若本模块源码还有未提交改动，先只提交本模块源码 / 生成物等非基线改动；不要包含 `docs/compass/baselines/`。message 用详细中文：`type: <模块> <这一刀做了什么>`，body 逐条列行为/契约变化
-   - **再落 sync commit**：回写基线、归档 plan 后，只提交基线文件 + 归档 plan + 必要 docs 索引；不要包含 docs 之外的代码文件
-   - **范围纪律**：只处理本模块相关文件，绝不 `git add -A` 一把梭。工作区若有跨模块改动，留给各自的 sync
-   - **锚点纪律**：基线「最后核对」和 `code-anchor` 指向代码 commit hash，不是 sync 文档 commit hash。若本次没有代码 commit（纯补录真相），写清楚锚点依据
-
-5. **刷新罗盘首页**：跑 `node scripts/compass/compass-index.mjs --write`
-
-6. **交付**：向用户报告基线哪些条目变了（前后对比）+ 本次 commit 的 hash 与 message。
-
----
-
-### `/审计 <模块>` — 只读核对基线 vs 代码
-
-**定位**：信任前体检——只读核对基线断言与代码现实，产出漂移报告。绝不改基线、不改代码。
-
-**用途**：新对话信任某基线前先体检，或定期巡检防腐烂。
-
-**执行步骤：**
-
-1. **读基线** `docs/compass/baselines/<模块>.md`，注意顶部 `baseline-paths` 管辖路径。没有基线就提示先 `/基线`。
-
-2. **实摸代码**（可并行派 agent）：精读 `baseline-paths` 指向的当前代码。以代码为唯一现实，基线只是待验的声明。
-
-3. **逐条核对断言**：对基线第一节（对外能力）、第二节（行为契约每条「当 X → 应 Y」）、第三节（真实状态）、第四节（数据模型）的每一条，核对代码是否仍如此。
-
-4. **新鲜度（跑脚本）**：`node scripts/compass/baseline-freshness.mjs <模块>` —— 读基线的 commit 锚点，确定性算出 `baseline-paths` 自锚点以来的 drift commit 数 + 当前未提交改动。drift > 0 说明基线可能过时；有未提交改动说明真相悬空。
-   - 若用户想做全局巡检而非单模块 audit，跑 `node scripts/compass/baseline-drift-check.mjs`。它只报告所有基线的 drift，不改文件。
-
-5. **产出漂移报告**（不写进基线，交付给用户），逐条标：
-   - **✅ 一致** — 代码确实如基线所述
-   - **⚠️ 存疑** — 代码模糊 / 需产品判断 / 无法只读确认，说明原因
-   - **❌ 已漂移** — 代码已和基线不符，附 `file:line` 证据
-
-   末尾给整体可信度判断 + 建议：哪些条该 `/同步` 修。
-
-6. **交付**：把报告给用户。有 ❌ 就建议先 `/同步` 修正再信任这份基线。绝不在 audit 里擅自改基线或代码——审计与修正分开，人决定修哪些。
-
-## 脚本触发时机
-
-按项目的罗盘布局使用对应路径（v2: `scripts/compass/`，legacy: `.claude/scripts/`）：
-
-- `init-compass` 后、新建/更新基线后、创建/更新/归档 cut 后、`/同步` 完成后：跑 `compass-index.mjs --write`
-- `/审计 <模块>` 期间：先跑 `baseline-freshness.mjs <模块>`，再写审计报告
-- 用户询问整体罗盘健康度 / drift / 哪些基线过期时：跑 `baseline-drift-check.mjs`
-- 小 bug / 单组件样式 / 一次性脚本等非罗盘场景：不跑罗盘脚本
-
-若脚本缺失，提示用户并提供运行 `init-compass` 或复制脚本的选项。
-
-## Hook 兜底机制
-
-罗盘提供 Stop 事件 hook（`baseline-guard.mjs`），在对话收尾时自动检测漂移风险：
-
-**工作原理：**
-- 遍历所有 baseline 的 `baseline-paths` 元数据
-- 对比 `git status` 未提交改动
-- 若某模块源码有改动但基线未同步 → 提醒用户 `/同步`
-- 智能静默：进行中 cut 声明的模块（`<!-- baseline-module: <模块> -->`）不会被 nag
-- 失败开放：任何异常静默 exit 0，绝不卡用户
-
-**安装：** 运行 `init-compass --with-hooks` 即可：
-1. 复制 `baseline-guard.mjs` 到 `.claude/hooks/`
-2. 合并 Stop hook 配置到 `.claude/settings.json`（不覆盖已有配置）
-
-配置效果（`.claude/settings.json`）：
-```json
-{
-  "hooks": {
-    "Stop": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/baseline-guard.mjs\"",
-            "timeout": 10
-          }
-        ]
-      }
-    ]
-  }
-}
+```bash
+node scripts/compass/compass-survey-stats.mjs
 ```
 
-**注意：** hook 是兜底提醒，不是强制拦截。用户若表示先不 sync，照办即可。hook 不会自动执行 `/同步`、不会修改基线或代码。
+### 基线
 
-## 与 Superpowers 的协作
+为模块建立或更新当前实现状态。以代码为依据，历史 plan/spec 只当意图参考。
 
-默认工作流 = 罗盘 + Superpowers。OpenSpec 不是默认流程，除非项目显式采用。
+必须写入元数据：
 
-- 罗盘基线/审计/同步：当前真相与漂移控制
-- Superpowers：头脑风暴、设计 spec、详细实施 plan
-- 罗盘切口：可控实施切片，可引用 Superpowers spec/plan，不复制内容到基线
+- `baseline-id`
+- `baseline-paths`
+- `verified-at`
+- `code-anchor`
 
-**决策规则：**
-- 小改动：直接动手
-- 已有复杂模块、真相不明：先 baseline，再 cut
-- 模糊新功能：先 Superpowers 头脑风暴/spec，再对齐 baseline 和 cut
-- Contract/模型/API/跨模块行为变更：baseline 当前现实，用 Superpowers spec 或项目文档定目标
-- 任何实施改变现实后：无论是否用了 Superpowers，都要 sync 基线
+基线正文按目标项目 `docs/compass/baselines/_template.md`。模板缺失时读 `references/templates.md`。
 
-若 Superpowers 未安装，不要假装可用——用罗盘 + 仓库文档即可。
+优先用脚本创建草稿：
 
-## 初始化
+```bash
+node scripts/compass/compass-new-baseline.mjs --module <模块> --paths <源码路径>
+```
 
-若仓库缺少罗盘文件且用户要求初始化：
+交付时只高亮关键差距和需要用户判断的问题，不要顺手写重构 plan。
 
-1. 按需读 `references/migration-guide.md`
-2. 从仓库根目录跑 `node <skill-dir>/scripts/init-compass.mjs`
-   - `--force`：覆盖已有罗盘模板/脚本（仅用户显式要求时用）
-   - `--claude-link`：创建缺失的 `CLAUDE.md` 并写入 `@AGENTS.md` 引用（仅用户显式要求时用）
-   - `--legacy-layout`：使用旧版 `docs/能力基线/` + `docs/superpowers/plans/` 布局（仅项目已有旧布局时用）
-3. 告知用户哪些文件被创建或更新
-4. 告知用户 `docs/compass/index.md`（或 legacy `docs/能力基线/_index.md`）是人类阅读入口
-5. 在用户指定目标模块或要求 `/探查` 之前，不要建模块基线
+### 切片
 
-## 参考文档
+从基线差距或技术债里划出一个变更切片，写实施 plan。切片动作只能读基线，不能修改基线。
 
-- 通俗概述：`references/introduction.md`
-- 完整工作流：`references/workflow.md`
-- 模板参考：`references/templates.md`
-- 安装到新仓库：`references/migration-guide.md`
+用户可自然语言触发，例如 `给支付模块写一个退款状态同步的切片`。旧说法 `切口` / `cut` 仍作为兼容别名理解。
+
+优先用脚本创建草稿：
+
+```bash
+node scripts/compass/compass-new-cut.mjs --module <模块> --topic <主题>
+```
+
+plan 必须包含：
+
+- 顶部 `<!-- baseline-module: <模块> -->`
+- 做什么 / 不做什么
+- 技术方案
+- 任务拆分
+- 进度
+- 验收清单
+- 最终阶段：回写基线
+
+写完后等用户确认范围，再实施。
+
+### 实施切片
+
+用户确认 plan 后再动代码。只做 plan 范围内的事，按项目测试和提交规则验证。发现范围外问题，记录为后续切片，不顺手扩大。
+
+### 同步
+
+实现后把当前代码状态写回基线，并归档对应切片 plan。漏同步会让基线失效。
+
+同步时：
+
+- 对照本次 diff 和切片 plan。
+- 更新行为契约、实现状态、数据模型、技术债。
+- 更新 `verified-at` 和 `code-anchor`。
+- 将切片 plan 移到 `docs/compass/cuts/archive/`。
+- 跑 `node scripts/compass/compass-index.mjs --write`。
+
+若有代码 commit，`code-anchor` 指向代码 commit，不是文档 sync commit。
+
+### 审计
+
+只读核对基线断言和代码状态。不要改代码，不要改基线。
+
+审计时先跑：
+
+```bash
+node scripts/compass/baseline-freshness.mjs <模块>
+```
+
+全局健康度用：
+
+```bash
+node scripts/compass/baseline-drift-check.mjs
+```
+
+输出每条断言的状态：一致、存疑、不一致，并附代码证据。
+
+## 脚本
+
+目标项目初始化后优先使用 `scripts/compass/` 下的项目脚本。若缺失，再使用插件内脚本。
+
+- `init-compass.mjs`：初始化目标项目罗盘文件。
+- `compass-index.mjs`：刷新 `docs/compass/index.md`。
+- `baseline-freshness.mjs`：检查单个模块基线是否过期。
+- `baseline-drift-check.mjs`：检查所有基线与代码是否存在漂移。
+- `baseline-guard.mjs`：Claude Code Stop hook 兜底提醒。
+- `compass-doctor.mjs`：检查目标项目罗盘布局、模板、脚本、元数据和旧 hook 残留。
+- `compass-baseline-lint.mjs`：检查基线是否足够具体、可审计；不判断业务内容真假。
+- `compass-new-baseline.mjs`：创建带必需元数据的基线草稿。
+- `compass-new-cut.mjs`：创建带 `baseline-module` 标记的切片草稿。
+- `compass-survey-stats.mjs`：为 `/探查` 输出文件规模、测试分布、churn 和大文件等客观信号。
+- `compass-migrate-legacy.mjs`：把 legacy `docs/能力基线` / `docs/superpowers/plans` 复制迁移到 v2 `docs/compass`。
+
+自然语言触发：用户说“检查基线质量 / 用罗盘 lint 一下基线 / 看看基线是否可审计”时跑 `compass-baseline-lint.mjs`；说“检查罗盘健康度”时跑 `compass-doctor.mjs`；说“哪些基线过期 / 哪些基线还能信”时跑 `baseline-drift-check.mjs`。
+
+## Hook
+
+插件提供 Claude Code Stop hook：`hooks/hooks.json` 调用 `baseline-guard.mjs`，在对话收尾时提醒“源码改了但基线没同步”。
+
+注意：
+
+- hook 是提醒，不是强制拦截。
+- hook 不自动执行 `/同步`。
+- hook 不修改代码或文档。
+- Codex 当前主要使用 skill 和脚本，不依赖这个 Stop hook。
+- 旧项目级 `.claude/hooks/baseline-guard.mjs` 可删除，避免重复提醒。
+
+## References
+
+- `references/workflow.md`：完整方法论、基线有效性、生命周期、提交规则。
+- `references/templates.md`：首页、基线、切片模板。
+- `references/migration-guide.md`：目标项目接入和 legacy 布局迁移。
+
+用户想了解插件本身或入门教程时，读仓库根目录 `README.md`，不要从 skill references 读取长篇介绍。

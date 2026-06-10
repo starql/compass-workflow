@@ -1,0 +1,554 @@
+#!/usr/bin/env node
+// Zero-dependency project checks for the Compass Workflow plugin bundle.
+import { execFileSync, execSync, spawnSync } from "node:child_process";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
+import { tmpdir } from "node:os";
+import { fileURLToPath } from "node:url";
+
+const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+const checks = [];
+
+function pass(name) {
+  checks.push({ name, ok: true });
+  console.log(`ok - ${name}`);
+}
+
+function fail(name, message) {
+  checks.push({ name, ok: false, message });
+  console.error(`not ok - ${name}`);
+  if (message) console.error(`  ${message}`);
+}
+
+function readJson(path) {
+  return JSON.parse(readFileSync(join(repoRoot, path), "utf8"));
+}
+
+function checkJson(path) {
+  readJson(path);
+  pass(`valid JSON: ${path}`);
+}
+
+function runCheck(name, fn) {
+  try {
+    fn();
+  } catch (error) {
+    fail(name, error.message);
+  }
+}
+
+function initGitRepo(root) {
+  execFileSync("git", ["init", "-q"], { cwd: root });
+  execFileSync("git", ["config", "user.email", "test@example.com"], { cwd: root });
+  execFileSync("git", ["config", "user.name", "Compass Check"], { cwd: root });
+}
+
+function commitAll(root, message) {
+  execFileSync("git", ["add", "."], { cwd: root });
+  execFileSync("git", ["commit", "-qm", message], { cwd: root });
+}
+
+function runBaselineGuard(root) {
+  return spawnSync(
+    "node",
+    ["plugins/compass-workflow/skills/compass-workflow/scripts/baseline-guard.mjs"],
+    {
+      cwd: repoRoot,
+      input: JSON.stringify({ cwd: root }),
+      encoding: "utf8",
+      env: {
+        ...process.env,
+        CLAUDE_PLUGIN_ROOT: join(repoRoot, "plugins/compass-workflow"),
+      },
+    },
+  );
+}
+
+runCheck("manifest and marketplace JSON parse", () => {
+  [
+    "package.json",
+    ".agents/plugins/marketplace.json",
+    ".claude-plugin/marketplace.json",
+    "plugins/compass-workflow/.codex-plugin/plugin.json",
+    "plugins/compass-workflow/.claude-plugin/plugin.json",
+    "plugins/compass-workflow/hooks/hooks.json",
+  ].forEach(checkJson);
+});
+
+runCheck("Codex plugin manifest has required bundle paths", () => {
+  const manifest = readJson("plugins/compass-workflow/.codex-plugin/plugin.json");
+  if (manifest.name !== "compass-workflow") throw new Error("unexpected plugin name");
+  if (manifest.skills !== "./skills/") throw new Error("skills must be ./skills/");
+  if (!manifest.interface?.defaultPrompt?.length) {
+    throw new Error("interface.defaultPrompt must contain starter prompts");
+  }
+  if (!existsSync(join(repoRoot, "plugins/compass-workflow/skills/compass-workflow/SKILL.md"))) {
+    throw new Error("plugin skill is missing SKILL.md");
+  }
+  pass("Codex plugin manifest has required bundle paths");
+});
+
+runCheck("plugin hook calls bundled baseline guard", () => {
+  const hooks = readJson("plugins/compass-workflow/hooks/hooks.json");
+  const command = hooks.hooks?.Stop?.[0]?.hooks?.[0]?.command;
+  if (command !== 'node "$CLAUDE_PLUGIN_ROOT/skills/compass-workflow/scripts/baseline-guard.mjs"') {
+    throw new Error("Stop hook must call bundled baseline-guard.mjs through CLAUDE_PLUGIN_ROOT");
+  }
+  if (!existsSync(join(repoRoot, "plugins/compass-workflow/skills/compass-workflow/scripts/baseline-guard.mjs"))) {
+    throw new Error("bundled baseline-guard.mjs is missing");
+  }
+  pass("plugin hook calls bundled baseline guard");
+});
+
+runCheck("skill keeps long-form introduction in root README", () => {
+  const skillPath = "plugins/compass-workflow/skills/compass-workflow/SKILL.md";
+  const skill = readFileSync(join(repoRoot, skillPath), "utf8");
+  const workflow = readFileSync(join(repoRoot, "plugins/compass-workflow/skills/compass-workflow/references/workflow.md"), "utf8");
+  const readme = readFileSync(join(repoRoot, "README.md"), "utf8");
+  const lines = skill.trimEnd().split("\n").length;
+  if (lines > 190) throw new Error(`SKILL.md should stay concise; got ${lines} lines`);
+  if (existsSync(join(repoRoot, "plugins/compass-workflow/skills/compass-workflow/references/introduction.md"))) {
+    throw new Error("long-form introduction should live in root README.md, not references/");
+  }
+  if (!skill.includes("切片") || !workflow.includes("切片")) {
+    throw new Error("skill and workflow references should use 切片 as the primary user-facing term");
+  }
+  if (skill.includes("范围化变更") || workflow.includes("范围化变更")) {
+    throw new Error("范围化变更 should not be the primary user-facing term");
+  }
+  if (readme.includes("## 五个命令")) {
+    throw new Error("README should describe natural-language actions, not slash commands");
+  }
+  for (const phrase of ["新人最短上手路径", "Skill 和项目文件的边界", "在 Codex 和 Claude Code 里怎么用"]) {
+    if (!readme.includes(phrase)) throw new Error(`README.md is missing introduction section: ${phrase}`);
+  }
+  pass("skill keeps long-form introduction in root README");
+});
+
+runCheck("personal-use docs describe current quality gate", () => {
+  const readme = readFileSync(join(repoRoot, "README.md"), "utf8");
+  const claude = readFileSync(join(repoRoot, "CLAUDE.md"), "utf8");
+  if (!readme.includes("## 个人日常 OK 标准")) {
+    throw new Error("README.md should document the current personal-use OK standard");
+  }
+  for (const phrase of ["npm run check", "compass-doctor.mjs", "compass-baseline-lint.mjs", "不需要为了推广"]) {
+    if (!readme.includes(phrase)) throw new Error(`README.md personal OK standard missing: ${phrase}`);
+  }
+  if (claude.includes("没有测试套件")) {
+    throw new Error("CLAUDE.md should not say the repository has no test suite");
+  }
+  if (!claude.includes("零依赖 smoke checks")) {
+    throw new Error("CLAUDE.md should describe the current zero-dependency smoke checks");
+  }
+  pass("personal-use docs describe current quality gate");
+});
+
+runCheck("natural-language trigger docs cover baseline lint", () => {
+  const skill = readFileSync(join(repoRoot, "plugins/compass-workflow/skills/compass-workflow/SKILL.md"), "utf8");
+  const readme = readFileSync(join(repoRoot, "README.md"), "utf8");
+  for (const phrase of ["基线质量", "baseline lint", "可审计"]) {
+    if (!skill.includes(phrase)) throw new Error(`SKILL.md missing baseline lint trigger phrase: ${phrase}`);
+  }
+  for (const phrase of ["自然语言触发方式", "用罗盘检查这个项目的基线质量", "用罗盘 lint 一下基线"]) {
+    if (!readme.includes(phrase)) throw new Error(`README.md missing natural-language trigger example: ${phrase}`);
+  }
+  pass("natural-language trigger docs cover baseline lint");
+});
+
+runCheck("compass doctor reports healthy initialized repo", () => {
+  const root = mkdtempSync(join(tmpdir(), "compass-check-doctor-"));
+  try {
+    execFileSync(
+      "node",
+      ["plugins/compass-workflow/skills/compass-workflow/scripts/init-compass.mjs", "--root", root],
+      { cwd: repoRoot, stdio: "pipe" },
+    );
+    const result = spawnSync(
+      "node",
+      ["plugins/compass-workflow/skills/compass-workflow/scripts/compass-doctor.mjs", "--root", root],
+      { cwd: repoRoot, encoding: "utf8" },
+    );
+    if (result.status !== 0) throw new Error(`doctor failed: ${result.stderr || result.stdout}`);
+    if (!result.stdout.includes("Compass doctor: healthy")) {
+      throw new Error(`unexpected doctor output: ${result.stdout.trim()}`);
+    }
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+  pass("compass doctor reports healthy initialized repo");
+});
+
+runCheck("compass new-cut creates active cut with module marker", () => {
+  const root = mkdtempSync(join(tmpdir(), "compass-check-new-cut-"));
+  try {
+    execFileSync(
+      "node",
+      ["plugins/compass-workflow/skills/compass-workflow/scripts/init-compass.mjs", "--root", root],
+      { cwd: repoRoot, stdio: "pipe" },
+    );
+    const result = spawnSync(
+      "node",
+      [
+        "plugins/compass-workflow/skills/compass-workflow/scripts/compass-new-cut.mjs",
+        "--root",
+        root,
+        "--module",
+        "支付模块",
+        "--topic",
+        "退款状态同步",
+      ],
+      { cwd: repoRoot, encoding: "utf8" },
+    );
+    if (result.status !== 0) throw new Error(`new-cut failed: ${result.stderr || result.stdout}`);
+    const match = result.stdout.match(/Created (.+\.md)/);
+    if (!match) throw new Error(`new-cut did not print created path: ${result.stdout.trim()}`);
+    const cutPath = join(root, match[1]);
+    const content = readFileSync(cutPath, "utf8");
+    if (!content.includes("<!-- baseline-module: 支付模块 -->")) {
+      throw new Error("cut is missing baseline-module marker");
+    }
+    if (!content.includes("## 验收清单")) throw new Error("cut is missing acceptance checklist");
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+  pass("compass new-cut creates active cut with module marker");
+});
+
+runCheck("compass new-baseline creates draft with required metadata", () => {
+  const root = mkdtempSync(join(tmpdir(), "compass-check-new-baseline-"));
+  try {
+    initGitRepo(root);
+    mkdirSync(join(root, "src/payments"), { recursive: true });
+    writeFileSync(join(root, "src/payments/index.js"), "export const ok = true;\n");
+    commitAll(root, "init");
+    execFileSync(
+      "node",
+      ["plugins/compass-workflow/skills/compass-workflow/scripts/init-compass.mjs", "--root", root],
+      { cwd: repoRoot, stdio: "pipe" },
+    );
+    const result = spawnSync(
+      "node",
+      [
+        "plugins/compass-workflow/skills/compass-workflow/scripts/compass-new-baseline.mjs",
+        "--root",
+        root,
+        "--module",
+        "支付模块",
+        "--paths",
+        "src/payments",
+      ],
+      { cwd: repoRoot, encoding: "utf8" },
+    );
+    if (result.status !== 0) throw new Error(`new-baseline failed: ${result.stderr || result.stdout}`);
+    const match = result.stdout.match(/Created (.+\.md)/);
+    if (!match) throw new Error(`new-baseline did not print created path: ${result.stdout.trim()}`);
+    const content = readFileSync(join(root, match[1]), "utf8");
+    for (const phrase of [
+      "baseline-id:",
+      "baseline-paths: src/payments",
+      "verified-at:",
+      "code-anchor:",
+    ]) {
+      if (!content.includes(phrase)) throw new Error(`baseline missing ${phrase}`);
+    }
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+  pass("compass new-baseline creates draft with required metadata");
+});
+
+runCheck("compass baseline-lint reports weak and strong baselines", () => {
+  const root = mkdtempSync(join(tmpdir(), "compass-check-baseline-lint-"));
+  try {
+    initGitRepo(root);
+    mkdirSync(join(root, "docs/compass/baselines"), { recursive: true });
+    mkdirSync(join(root, "src/payments"), { recursive: true });
+    writeFileSync(join(root, "src/payments/index.js"), "export const ok = true;\n");
+    writeFileSync(
+      join(root, "docs/compass/baselines/weak.md"),
+      "# weak\n<!-- baseline-paths: src/missing -->\n<!-- verified-at: 2026-06-10 -->\n<!-- code-anchor: none -->\n\n## 模块定位\n\n- \n",
+    );
+    const weak = spawnSync(
+      "node",
+      [
+        "plugins/compass-workflow/skills/compass-workflow/scripts/compass-baseline-lint.mjs",
+        "--root",
+        root,
+      ],
+      { cwd: repoRoot, encoding: "utf8" },
+    );
+    if (weak.status === 0) throw new Error("weak baseline should fail lint");
+    if (!weak.stdout.includes("ERROR") || !weak.stdout.includes("placeholder")) {
+      throw new Error(`weak baseline output missed expected error: ${weak.stdout.trim()}`);
+    }
+    if (!weak.stdout.includes("baseline path does not exist")) {
+      throw new Error(`weak baseline output missed missing path warning: ${weak.stdout.trim()}`);
+    }
+
+    rmSync(join(root, "docs/compass/baselines/weak.md"), { force: true });
+    writeFileSync(
+      join(root, "docs/compass/baselines/payments.md"),
+      `# payments 能力基线
+
+<!-- baseline-id: payments -->
+<!-- baseline-paths: src/payments -->
+<!-- verified-at: 2026-06-10 -->
+<!-- code-anchor: none -->
+
+## 模块定位
+
+支付模块处理订单付款入口，主要入口是 src/payments/index.js。
+
+## 一、对外能力
+
+- 导出付款服务供订单流程调用。
+
+## 二、行为契约
+
+**正常路径：**
+- 当订单提交付款请求 → 应返回付款处理结果 [可测]
+
+**失败 / 边界：**
+- 当付款服务不可用 → 应返回明确失败状态 [可测]
+
+**明确未保证：**
+- 不保证跨境支付通道。
+
+## 三、当前实现状态与差距
+
+1. **付款处理已接入订单流程** → **当前代码通过 src/payments/index.js 暴露入口**。
+
+## 四、数据模型
+
+- PaymentResult 包含状态和错误信息。
+
+## 五、关键历史决策
+
+1. **保留同步入口** - 个人项目当前无需异步队列。
+
+## 六、技术债 / 脆弱点清单
+
+1. 错误分类较粗 - 后续审计时再拆。
+`,
+    );
+    const strong = spawnSync(
+      "node",
+      [
+        "plugins/compass-workflow/skills/compass-workflow/scripts/compass-baseline-lint.mjs",
+        "--root",
+        root,
+      ],
+      { cwd: repoRoot, encoding: "utf8" },
+    );
+    if (strong.status !== 0) throw new Error(`strong baseline should pass lint: ${strong.stdout || strong.stderr}`);
+    if (!strong.stdout.includes("Compass baseline lint: healthy")) {
+      throw new Error(`unexpected strong baseline output: ${strong.stdout.trim()}`);
+    }
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+  pass("compass baseline-lint reports weak and strong baselines");
+});
+
+runCheck("compass doctor includes baseline quality warnings", () => {
+  const root = mkdtempSync(join(tmpdir(), "compass-check-doctor-lint-"));
+  try {
+    execFileSync(
+      "node",
+      ["plugins/compass-workflow/skills/compass-workflow/scripts/init-compass.mjs", "--root", root],
+      { cwd: repoRoot, stdio: "pipe" },
+    );
+    mkdirSync(join(root, "src/payments"), { recursive: true });
+    writeFileSync(join(root, "src/payments/index.js"), "export const ok = true;\n");
+    writeFileSync(
+      join(root, "docs/compass/baselines/payments.md"),
+      "# payments\n<!-- baseline-paths: src/payments -->\n<!-- verified-at: 2026-06-10 -->\n<!-- code-anchor: none -->\n\n## 模块定位\n\n- \n",
+    );
+    const result = spawnSync(
+      "node",
+      ["plugins/compass-workflow/skills/compass-workflow/scripts/compass-doctor.mjs", "--root", root],
+      { cwd: repoRoot, encoding: "utf8" },
+    );
+    if (result.status === 0) throw new Error(`doctor should fail on baseline quality errors: ${result.stdout}`);
+    if (!result.stdout.includes("Compass doctor: error")) {
+      throw new Error(`doctor did not report error: ${result.stdout.trim()}`);
+    }
+    if (!result.stdout.includes("baseline quality")) {
+      throw new Error(`doctor output missed baseline quality warning: ${result.stdout.trim()}`);
+    }
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+  pass("compass doctor includes baseline quality warnings");
+});
+
+runCheck("compass survey-stats reports objective project signals", () => {
+  const root = mkdtempSync(join(tmpdir(), "compass-check-survey-stats-"));
+  try {
+    initGitRepo(root);
+    mkdirSync(join(root, "src"), { recursive: true });
+    mkdirSync(join(root, "tests"), { recursive: true });
+    writeFileSync(join(root, "src/app.js"), "const a = 1;\n");
+    writeFileSync(join(root, "src/large.js"), `${"x\n".repeat(230)}`);
+    writeFileSync(join(root, "tests/app.test.js"), "test('ok', () => {});\n");
+    commitAll(root, "init");
+    writeFileSync(join(root, "src/app.js"), "const a = 2;\n");
+    commitAll(root, "change app");
+    const result = spawnSync(
+      "node",
+      ["plugins/compass-workflow/skills/compass-workflow/scripts/compass-survey-stats.mjs", "--root", root, "--json"],
+      { cwd: repoRoot, encoding: "utf8" },
+    );
+    if (result.status !== 0) throw new Error(`survey-stats failed: ${result.stderr || result.stdout}`);
+    const stats = JSON.parse(result.stdout);
+    if (!stats.totals?.files || !stats.totals?.lines) throw new Error("missing totals");
+    if (!stats.tests?.files) throw new Error("missing test file count");
+    if (!stats.largeFiles?.some((file) => file.path === "src/large.js")) throw new Error("missing large file signal");
+    if (!stats.churn?.files?.some((file) => file.path === "src/app.js")) throw new Error("missing churn signal");
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+  pass("compass survey-stats reports objective project signals");
+});
+
+runCheck("compass migrate-legacy copies legacy docs into v2 layout", () => {
+  const root = mkdtempSync(join(tmpdir(), "compass-check-migrate-legacy-"));
+  try {
+    mkdirSync(join(root, "docs/能力基线"), { recursive: true });
+    mkdirSync(join(root, "docs/superpowers/plans/archive"), { recursive: true });
+    writeFileSync(
+      join(root, "docs/能力基线/支付模块.md"),
+      "# 支付模块\n<!-- baseline-paths: src/payments -->\n<!-- verified-at: 2026-06-10 -->\n<!-- code-anchor: none -->\n",
+    );
+    writeFileSync(
+      join(root, "docs/superpowers/plans/2026-06-10-支付模块-退款.md"),
+      "# 支付模块 退款\n<!-- baseline-module: 支付模块 -->\n",
+    );
+    const result = spawnSync(
+      "node",
+      ["plugins/compass-workflow/skills/compass-workflow/scripts/compass-migrate-legacy.mjs", "--root", root],
+      { cwd: repoRoot, encoding: "utf8" },
+    );
+    if (result.status !== 0) throw new Error(`migrate-legacy failed: ${result.stderr || result.stdout}`);
+    if (!existsSync(join(root, "docs/compass/baselines/支付模块.md"))) throw new Error("baseline was not migrated");
+    if (!existsSync(join(root, "docs/compass/cuts/2026-06-10-支付模块-退款.md"))) {
+      throw new Error("cut was not migrated");
+    }
+    if (!existsSync(join(root, "docs/compass/index.md"))) throw new Error("v2 index was not created");
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+  pass("compass migrate-legacy copies legacy docs into v2 layout");
+});
+
+runCheck("init-compass rejects retired project hook flag", () => {
+  const root = mkdtempSync(join(tmpdir(), "compass-check-retired-hook-"));
+  try {
+    const result = spawnSync(
+      "node",
+      [
+        "plugins/compass-workflow/skills/compass-workflow/scripts/init-compass.mjs",
+        "--root",
+        root,
+        "--with-hooks",
+      ],
+      { cwd: repoRoot, encoding: "utf8" },
+    );
+    if (result.status === 0) throw new Error("--with-hooks was accepted");
+    if (!result.stderr.includes("Unknown argument: --with-hooks")) {
+      throw new Error(`unexpected stderr: ${result.stderr.trim()}`);
+    }
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+  pass("init-compass rejects retired project hook flag");
+});
+
+runCheck("init-compass smoke test creates no project hook", () => {
+  const root = mkdtempSync(join(tmpdir(), "compass-check-init-"));
+  try {
+    execFileSync(
+      "node",
+      ["plugins/compass-workflow/skills/compass-workflow/scripts/init-compass.mjs", "--root", root],
+      {
+        cwd: repoRoot,
+        stdio: "pipe",
+      },
+    );
+    for (const path of [
+      "AGENTS.md",
+      "docs/compass/index.md",
+      "docs/compass/baselines/_template.md",
+      "scripts/compass/baseline-drift-check.mjs",
+      "scripts/compass/compass-baseline-lint.mjs",
+    ]) {
+      if (!existsSync(join(root, path))) throw new Error(`missing initialized file: ${path}`);
+    }
+    if (existsSync(join(root, ".claude/hooks/baseline-guard.mjs"))) {
+      throw new Error("project-level hook should not be created");
+    }
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+  pass("init-compass smoke test creates no project hook");
+});
+
+runCheck("baseline guard smoke test exits open on non-compass repo", () => {
+  const result = runBaselineGuard(repoRoot);
+  if (result.status !== 0) {
+    throw new Error(`baseline guard exited ${result.status}: ${result.stderr}`);
+  }
+  pass("baseline guard smoke test exits open on non-compass repo");
+});
+
+runCheck("baseline guard reports v2 drift", () => {
+  const root = mkdtempSync(join(tmpdir(), "compass-check-v2-hook-"));
+  try {
+    initGitRepo(root);
+    mkdirSync(join(root, "docs/compass/baselines"), { recursive: true });
+    mkdirSync(join(root, "src/foo"), { recursive: true });
+    writeFileSync(join(root, "src/foo/a.txt"), "initial\n");
+    writeFileSync(
+      join(root, "docs/compass/baselines/foo.md"),
+      "# foo\n<!-- baseline-paths: src/foo -->\n<!-- verified-at: 2026-06-10 -->\n<!-- code-anchor: none -->\n",
+    );
+    commitAll(root, "init");
+    writeFileSync(join(root, "src/foo/a.txt"), "changed\n");
+    const result = runBaselineGuard(root);
+    if (result.status !== 2) throw new Error(`expected exit 2, got ${result.status}`);
+    if (!result.stderr.includes("foo")) throw new Error("expected stale module in stderr");
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+  pass("baseline guard reports v2 drift");
+});
+
+runCheck("baseline guard reports legacy drift", () => {
+  const root = mkdtempSync(join(tmpdir(), "compass-check-legacy-hook-"));
+  try {
+    initGitRepo(root);
+    mkdirSync(join(root, "docs/能力基线"), { recursive: true });
+    mkdirSync(join(root, "src/foo"), { recursive: true });
+    writeFileSync(join(root, "src/foo/a.txt"), "initial\n");
+    writeFileSync(
+      join(root, "docs/能力基线/foo.md"),
+      "# foo\n<!-- baseline-paths: src/foo -->\n<!-- verified-at: 2026-06-10 -->\n<!-- code-anchor: none -->\n",
+    );
+    commitAll(root, "init");
+    writeFileSync(join(root, "src/foo/a.txt"), "changed\n");
+    const result = runBaselineGuard(root);
+    if (result.status !== 2) throw new Error(`expected exit 2, got ${result.status}`);
+    if (!result.stderr.includes("foo")) throw new Error("expected stale module in stderr");
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+  pass("baseline guard reports legacy drift");
+});
+
+const failed = checks.filter((check) => !check.ok);
+if (failed.length) {
+  console.error(`\n${failed.length} check(s) failed.`);
+  process.exit(1);
+}
+
+console.log(`\n${checks.length} checks passed.`);
