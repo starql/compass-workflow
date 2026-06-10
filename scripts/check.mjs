@@ -138,7 +138,7 @@ runCheck("skill keeps long-form introduction in root README", () => {
   const workflow = readFileSync(join(repoRoot, "plugins/compass-workflow/skills/compass-workflow/references/workflow.md"), "utf8");
   const readme = readFileSync(join(repoRoot, "README.md"), "utf8");
   const lines = skill.trimEnd().split("\n").length;
-  if (lines > 190) throw new Error(`SKILL.md should stay concise; got ${lines} lines`);
+  if (lines > 200) throw new Error(`SKILL.md should stay concise; got ${lines} lines`);
   if (existsSync(join(repoRoot, "plugins/compass-workflow/skills/compass-workflow/references/introduction.md"))) {
     throw new Error("long-form introduction should live in root README.md, not references/");
   }

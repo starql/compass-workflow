@@ -74,6 +74,8 @@ node <skill-dir>/scripts/compass-survey-stats.mjs
 
 为模块建立或更新当前实现状态。以代码为依据，历史 plan/spec 只当意图参考。
 
+更新已有基线时，先读基线全文了解现有分析（行为契约、历史决策、技术债），再对照代码做增量更新，保留仍然有效的判断。
+
 必须写入元数据：
 
 - `baseline-id`
@@ -125,8 +127,8 @@ plan 必须包含：
 
 同步时：
 
-- 对照本次 diff 和切片 plan。
-- 更新行为契约、实现状态、数据模型、技术债。
+- **先读基线全文**，确知现有行为契约、实现状态、数据模型、技术债各节内容。
+- 对照本次 diff 和切片 plan，逐节增量更新，不要覆盖无关内容。
 - 更新 `verified-at` 和 `code-anchor`。
 - 将切片 plan 移到 `docs/compass/cuts/archive/`。
 - 跑 `node <skill-dir>/scripts/compass-index.mjs --write`。
