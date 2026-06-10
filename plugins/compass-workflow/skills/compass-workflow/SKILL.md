@@ -28,6 +28,8 @@ metadata:
 - `docs/能力基线/`（legacy）
 - `.claude/commands/{survey,baseline,cut,sync,audit}.md`
 
+同时扫描 `~/.claude/plans/`、`~/.codex/plans/`（全局）和项目内 `.claude/plans/`、`.codex/plans/`（项目级）中的外部方案：`node <skill-dir>/scripts/compass-scan-plans.mjs`。发现相关方案后提醒用户：不在罗盘管理中，可用 `compass-import-plan.mjs` 迁移。
+
 若项目已有本地规则或命令，优先遵守项目文件。若本 skill 与 `AGENTS.md` 冲突，以目标项目的 `AGENTS.md` 为准。
 
 ## 何时使用
@@ -168,8 +170,10 @@ node <skill-dir>/scripts/baseline-drift-check.mjs
 - `compass-new-cut.mjs`：创建带 `baseline-module` 标记的切片草稿。
 - `compass-survey-stats.mjs`：为 `/探查` 输出文件规模、测试分布、churn 和大文件等客观信号。
 - `compass-migrate-legacy.mjs`：把 legacy `docs/能力基线` / `docs/superpowers/plans` 复制迁移到 v2 `docs/compass`。
+- `compass-scan-plans.mjs`：扫描 `~/.claude/plans/` 和 `~/.codex/plans/`，发现可能与当前项目相关的外部方案。
+- `compass-import-plan.mjs`：将外部方案导入 `docs/compass/cuts/`，添加 `baseline-module` 标记，原文件不动。
 
-自然语言触发：用户说“检查基线质量 / 用罗盘 lint 一下基线 / 看看基线是否可审计”时跑 `compass-baseline-lint.mjs`；说“检查罗盘健康度”时跑 `compass-doctor.mjs`；说“哪些基线过期 / 哪些基线还能信”时跑 `baseline-drift-check.mjs`。
+自然语言触发：用户说”检查基线质量 / 用罗盘 lint 一下基线 / 看看基线是否可审计”时跑 `compass-baseline-lint.mjs`；说”检查罗盘健康度”时跑 `compass-doctor.mjs`；说”哪些基线过期 / 哪些基线还能信”时跑 `baseline-drift-check.mjs`；说”有没有其他方案 / 扫描外部方案 / 有没有之前写的 plan”时跑 `compass-scan-plans.mjs`。
 
 ## Hook
 
