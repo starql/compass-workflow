@@ -510,7 +510,7 @@ runCheck("init-compass smoke test creates no project hook", () => {
     for (const path of [
       "AGENTS.md",
       "docs/compass/index.md",
-      "docs/compass/baselines/_template.md",
+      "docs/compass/baselines/_模板.md",
     ]) {
       if (!existsSync(join(root, path))) throw new Error(`missing initialized file: ${path}`);
     }

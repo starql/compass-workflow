@@ -83,7 +83,7 @@ node <skill-dir>/scripts/compass-survey-stats.mjs
 - `verified-at`
 - `code-anchor`
 
-基线正文按目标项目 `docs/compass/baselines/_template.md`。模板缺失时读 `references/templates.md`。
+基线正文按目标项目 `docs/compass/baselines/_模板.md`。模板缺失时读 `references/templates.md`。
 
 优先用脚本创建草稿：
 

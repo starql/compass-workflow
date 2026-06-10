@@ -82,7 +82,7 @@ async function main() {
   try {
     const cutsDir = layout.cutsDir;
     for (const e of readdirSync(cutsDir, { withFileTypes: true })) {
-      if (!e.isFile() || !e.name.endsWith(".md") || e.name === "_template.md") continue;
+      if (!e.isFile() || !e.name.endsWith(".md") || e.name === "_模板.md") continue;
       let pc = "";
       try {
         pc = readFileSync(join(cutsDir, e.name), "utf8");

@@ -52,7 +52,7 @@ if (hasV2) {
   layout = {
     name: "v2",
     indexPath: "docs/compass/index.md",
-    workflowPath: "docs/compass/workflow.md",
+    workflowPath: "docs/compass/工作流.md",
     baselineDir: "docs/compass/baselines",
     cutDir: "docs/compass/cuts",
     archiveDir: "docs/compass/cuts/archive",
@@ -83,8 +83,8 @@ if (layout) {
     layout.archiveDir,
     layout.surveyDir,
     layout.auditDir,
-    `${layout.baselineDir}/_template.md`,
-    `${layout.cutDir}/_template.md`,
+    `${layout.baselineDir}/_模板.md`,
+    `${layout.cutDir}/_模板.md`,
   ].forEach(requirePath);
 
   const baselineDir = join(root, layout.baselineDir);

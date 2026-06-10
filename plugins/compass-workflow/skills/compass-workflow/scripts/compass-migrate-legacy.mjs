@@ -111,7 +111,7 @@ const index = `# Compass Index
 > 罗盘脚本由 compass-workflow 插件提供，通过罗盘 skill 触发对应命令。
 `;
 
-writeIfAllowed(join(root, "docs/compass/workflow.md"), workflow);
+writeIfAllowed(join(root, "docs/compass/工作流.md"), workflow);
 writeIfAllowed(join(root, "docs/compass/index.md"), index);
 
 console.log("Migrated legacy Compass layout to docs/compass.");

@@ -91,7 +91,7 @@ const layout = legacyLayout
       cutArchiveDir: "docs/compass/cuts/archive",
       surveyDir: "docs/compass/surveys",
       auditDir: "docs/compass/audits",
-      workflowPath: "docs/compass/workflow.md",
+      workflowPath: "docs/compass/工作流.md",
       indexPath: "docs/compass/index.md",
       baselineRef: "docs/compass/baselines/<module>.md",
       cutRef: "docs/compass/cuts/",
@@ -325,14 +325,14 @@ for (const dir of [
   if (ensureDir(join(cwd, dir))) created.push(dir);
 }
 
-if (writeIfMissing(join(cwd, layout.baselineDir, "_template.md"), baselineTemplate)) {
-  created.push(`${layout.baselineDir}/_template.md`);
+if (writeIfMissing(join(cwd, layout.baselineDir, "_模板.md"), baselineTemplate)) {
+  created.push(`${layout.baselineDir}/_模板.md`);
 }
 if (legacyLayout && writeIfMissing(join(cwd, layout.baselineDir, "_模板.md"), baselineTemplate)) {
   created.push(`${layout.baselineDir}/_模板.md`);
 }
-if (writeIfMissing(join(cwd, layout.cutDir, "_template.md"), planTemplate)) {
-  created.push(`${layout.cutDir}/_template.md`);
+if (writeIfMissing(join(cwd, layout.cutDir, "_模板.md"), planTemplate)) {
+  created.push(`${layout.cutDir}/_模板.md`);
 }
 if (writeIfMissing(join(cwd, layout.workflowPath), workflowDoc)) {
   created.push(layout.workflowPath);

@@ -1,6 +1,6 @@
 # 罗盘迁移指南
 
-当目标仓库还没有接入罗盘工作流时，读取本文件。它只描述接入布局、初始化步骤和 legacy 迁移边界；日常基线、切片、同步、审计规则见 `workflow.md`。
+当目标仓库还没有接入罗盘工作流时，读取本文件。它只描述接入布局、初始化步骤和 legacy 迁移边界；日常基线、切片、同步、审计规则见 `工作流.md`。
 
 ## 最小仓库布局
 
@@ -9,11 +9,11 @@
 ```text
 docs/compass/
   index.md
-  workflow.md
+  工作流.md
   baselines/
-    _template.md
+    _模板.md
   cuts/
-    _template.md
+    _模板.md
     archive/
   surveys/
   audits/
