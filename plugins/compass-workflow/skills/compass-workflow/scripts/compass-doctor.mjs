@@ -9,7 +9,7 @@ const args = process.argv.slice(2);
 function usage() {
   console.error(`Usage: node compass-doctor.mjs [--root <path>] [--json]
 
-Checks Compass directories, templates, copied scripts, baseline metadata, and retired project hooks.`);
+Checks Compass directories, templates, baseline metadata, and retired project hooks.`);
 }
 
 function readArg(name) {
@@ -58,7 +58,6 @@ if (hasV2) {
     archiveDir: "docs/compass/cuts/archive",
     surveyDir: "docs/compass/surveys",
     auditDir: "docs/compass/audits",
-    scriptDir: "scripts/compass",
   };
 } else if (hasLegacy) {
   layout = {
@@ -70,7 +69,6 @@ if (hasV2) {
     archiveDir: "docs/superpowers/plans/archive",
     surveyDir: "docs/能力基线",
     auditDir: "docs/能力基线",
-    scriptDir: ".claude/scripts",
   };
 } else {
   errors.push("missing Compass layout: expected docs/compass/ or docs/能力基线/");
@@ -87,15 +85,6 @@ if (layout) {
     layout.auditDir,
     `${layout.baselineDir}/_template.md`,
     `${layout.cutDir}/_template.md`,
-    `${layout.scriptDir}/baseline-freshness.mjs`,
-    `${layout.scriptDir}/baseline-drift-check.mjs`,
-    `${layout.scriptDir}/compass-index.mjs`,
-    `${layout.scriptDir}/compass-doctor.mjs`,
-    `${layout.scriptDir}/compass-new-cut.mjs`,
-    `${layout.scriptDir}/compass-new-baseline.mjs`,
-    `${layout.scriptDir}/compass-survey-stats.mjs`,
-    `${layout.scriptDir}/compass-baseline-lint.mjs`,
-    `${layout.scriptDir}/compass-migrate-legacy.mjs`,
   ].forEach(requirePath);
 
   const baselineDir = join(root, layout.baselineDir);

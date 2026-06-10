@@ -2,10 +2,8 @@
 // Copy legacy Compass files into the v2 docs/compass layout.
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
 
 const args = process.argv.slice(2);
-const scriptDir = dirname(fileURLToPath(import.meta.url));
 
 function usage() {
   console.error(`Usage: node compass-migrate-legacy.mjs [--root <path>] [--force]
@@ -66,7 +64,6 @@ for (const dir of [
   "docs/compass/cuts/archive",
   "docs/compass/surveys",
   "docs/compass/audits",
-  "scripts/compass",
 ]) {
   ensureDir(join(root, dir));
 }
@@ -97,20 +94,6 @@ if (existsSync(legacyPlanDir)) {
   }
 }
 
-for (const script of [
-  "baseline-freshness.mjs",
-  "baseline-drift-check.mjs",
-  "compass-index.mjs",
-  "compass-doctor.mjs",
-  "compass-baseline-lint.mjs",
-  "compass-new-cut.mjs",
-  "compass-new-baseline.mjs",
-  "compass-survey-stats.mjs",
-  "compass-migrate-legacy.mjs",
-]) {
-  copyIfAllowed(join(scriptDir, script), join(root, "scripts/compass", script));
-}
-
 const workflow = `# Compass Workflow
 
 This repository was migrated from the legacy Compass layout.
@@ -125,20 +108,7 @@ This repository was migrated from the legacy Compass layout.
 const index = `# Compass Index
 
 > Migrated from legacy Compass layout.
-> Run \`node scripts/compass/compass-index.mjs --write\` to refresh.
-
-## Commands
-
-\`\`\`bash
-node scripts/compass/compass-index.mjs --write
-node scripts/compass/baseline-drift-check.mjs
-node scripts/compass/baseline-freshness.mjs <module>
-node scripts/compass/compass-doctor.mjs
-node scripts/compass/compass-baseline-lint.mjs
-node scripts/compass/compass-new-baseline.mjs --module <module> --paths <path>
-node scripts/compass/compass-new-cut.mjs --module <module> --topic <topic>
-node scripts/compass/compass-survey-stats.mjs
-\`\`\`
+> 罗盘脚本由 compass-workflow 插件提供，通过罗盘 skill 触发对应命令。
 `;
 
 writeIfAllowed(join(root, "docs/compass/workflow.md"), workflow);

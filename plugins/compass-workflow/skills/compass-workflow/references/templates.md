@@ -2,12 +2,7 @@
 
 ## 首页模板
 
-`docs/compass/index.md` 由脚本生成：
-
-```bash
-node scripts/compass/compass-index.mjs --write
-node scripts/compass/compass-baseline-lint.mjs
-```
+`docs/compass/index.md` 由脚本生成，通过罗盘 skill 触发 `compass-index.mjs --write`。
 
 不要手动维护首页的大表格——从基线元数据和活跃 cut 重新生成。写完或同步基线后，可用 `compass-baseline-lint.mjs` 检查它是否足够具体、可审计。
 

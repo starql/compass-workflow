@@ -19,7 +19,6 @@ const layout = hasV2
       cutArchiveDir: "docs/compass/cuts/archive",
       surveyDir: "docs/compass/surveys",
       auditDir: "docs/compass/audits",
-      scriptDir: "scripts/compass",
     }
   : {
       name: "legacy",
@@ -30,7 +29,6 @@ const layout = hasV2
       cutArchiveDir: "docs/superpowers/plans/archive",
       surveyDir: "docs/能力基线",
       auditDir: "docs/能力基线",
-      scriptDir: ".claude/scripts",
     };
 
 function listMarkdown(dir, { includeTemplates = false } = {}) {
@@ -177,16 +175,7 @@ ${cutRows}
 
 ## Commands
 
-\`\`\`bash
-node ${layout.scriptDir}/compass-index.mjs --write
-node ${layout.scriptDir}/baseline-drift-check.mjs
-node ${layout.scriptDir}/baseline-freshness.mjs <module>
-node ${layout.scriptDir}/compass-doctor.mjs
-node ${layout.scriptDir}/compass-baseline-lint.mjs
-node ${layout.scriptDir}/compass-new-baseline.mjs --module <module> --paths <path>
-node ${layout.scriptDir}/compass-new-cut.mjs --module <module> --topic <topic>
-node ${layout.scriptDir}/compass-survey-stats.mjs
-\`\`\`
+罗盘脚本由 compass-workflow 插件提供，通过罗盘 skill 触发对应命令。
 `;
 
 if (explicitWrite) {

@@ -27,7 +27,6 @@ metadata:
 - `docs/compass/cuts/`
 - `docs/能力基线/`（legacy）
 - `.claude/commands/{survey,baseline,cut,sync,audit}.md`
-- `scripts/compass/` 或 `.claude/scripts/`
 
 若项目已有本地规则或命令，优先遵守项目文件。若本 skill 与 `AGENTS.md` 冲突，以目标项目的 `AGENTS.md` 为准。
 
@@ -66,7 +65,7 @@ metadata:
 需要客观统计时优先跑：
 
 ```bash
-node scripts/compass/compass-survey-stats.mjs
+node <skill-dir>/scripts/compass-survey-stats.mjs
 ```
 
 ### 基线
@@ -85,7 +84,7 @@ node scripts/compass/compass-survey-stats.mjs
 优先用脚本创建草稿：
 
 ```bash
-node scripts/compass/compass-new-baseline.mjs --module <模块> --paths <源码路径>
+node <skill-dir>/scripts/compass-new-baseline.mjs --module <模块> --paths <源码路径>
 ```
 
 交付时只高亮关键差距和需要用户判断的问题，不要顺手写重构 plan。
@@ -99,7 +98,7 @@ node scripts/compass/compass-new-baseline.mjs --module <模块> --paths <源码�
 优先用脚本创建草稿：
 
 ```bash
-node scripts/compass/compass-new-cut.mjs --module <模块> --topic <主题>
+node <skill-dir>/scripts/compass-new-cut.mjs --module <模块> --topic <主题>
 ```
 
 plan 必须包含：
@@ -128,7 +127,7 @@ plan 必须包含：
 - 更新行为契约、实现状态、数据模型、技术债。
 - 更新 `verified-at` 和 `code-anchor`。
 - 将切片 plan 移到 `docs/compass/cuts/archive/`。
-- 跑 `node scripts/compass/compass-index.mjs --write`。
+- 跑 `node <skill-dir>/scripts/compass-index.mjs --write`。
 
 若有代码 commit，`code-anchor` 指向代码 commit，不是文档 sync commit。
 
@@ -139,27 +138,27 @@ plan 必须包含：
 审计时先跑：
 
 ```bash
-node scripts/compass/baseline-freshness.mjs <模块>
+node <skill-dir>/scripts/baseline-freshness.mjs <模块>
 ```
 
 全局健康度用：
 
 ```bash
-node scripts/compass/baseline-drift-check.mjs
+node <skill-dir>/scripts/baseline-drift-check.mjs
 ```
 
 输出每条断言的状态：一致、存疑、不一致，并附代码证据。
 
 ## 脚本
 
-目标项目初始化后优先使用 `scripts/compass/` 下的项目脚本。若缺失，再使用插件内脚本。
+所有脚本位于本 SKILL.md 所在目录的 `scripts/` 子目录下。下文 `<skill-dir>` 均指此目录。
 
-- `init-compass.mjs`：初始化目标项目罗盘文件。
+- `init-compass.mjs`：初始化目标项目罗盘目录和模板。
 - `compass-index.mjs`：刷新 `docs/compass/index.md`。
 - `baseline-freshness.mjs`：检查单个模块基线是否过期。
 - `baseline-drift-check.mjs`：检查所有基线与代码是否存在漂移。
 - `baseline-guard.mjs`：Claude Code Stop hook 兜底提醒。
-- `compass-doctor.mjs`：检查目标项目罗盘布局、模板、脚本、元数据和旧 hook 残留。
+- `compass-doctor.mjs`：检查目标项目罗盘布局、模板、元数据和旧 hook 残留。
 - `compass-baseline-lint.mjs`：检查基线是否足够具体、可审计；不判断业务内容真假。
 - `compass-new-baseline.mjs`：创建带必需元数据的基线草稿。
 - `compass-new-cut.mjs`：创建带 `baseline-module` 标记的切片草稿。

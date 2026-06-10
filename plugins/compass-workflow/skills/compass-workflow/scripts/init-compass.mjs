@@ -2,12 +2,8 @@
 // Initialize Compass Workflow in a repository.
 // Safe by default: creates missing files/directories, updates a marked AGENTS.md
 // section, and does not overwrite existing project truth files.
-import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
-
-const scriptDir = dirname(fileURLToPath(import.meta.url));
-const skillRoot = dirname(scriptDir);
 const VERSION = "0.2.4";
 
 function usage() {
@@ -15,7 +11,7 @@ function usage() {
 
 Options:
   --root <path>      Repository root to initialize. Defaults to current working directory.
-  --force            Overwrite existing Compass templates and copied scripts.
+  --force            Overwrite existing Compass templates.
   --claude-link      Create CLAUDE.md with @AGENTS.md when CLAUDE.md is missing.
   --legacy-layout    Use docs/能力基线 + docs/superpowers/plans + .claude/scripts layout.
   --version          Print version and exit.
@@ -84,7 +80,6 @@ const layout = legacyLayout
       surveyDir: "docs/能力基线",
       auditDir: "docs/能力基线",
       workflowPath: "docs/engineering/能力基线工作流.md",
-      scriptDir: ".claude/scripts",
       indexPath: "docs/能力基线/_index.md",
       baselineRef: "docs/能力基线/<模块>.md",
       cutRef: "docs/superpowers/plans/",
@@ -97,7 +92,6 @@ const layout = legacyLayout
       surveyDir: "docs/compass/surveys",
       auditDir: "docs/compass/audits",
       workflowPath: "docs/compass/workflow.md",
-      scriptDir: "scripts/compass",
       indexPath: "docs/compass/index.md",
       baselineRef: "docs/compass/baselines/<module>.md",
       cutRef: "docs/compass/cuts/",
@@ -118,12 +112,6 @@ function writeIfMissing(path, content) {
   return true;
 }
 
-function copyIfMissing(src, dest) {
-  ensureDir(dirname(dest));
-  if (existsSync(dest) && !force) return false;
-  copyFileSync(src, dest);
-  return true;
-}
 
 const baselineTemplate = `# <模块中文名>（<代码模块名>）能力基线
 
@@ -249,12 +237,12 @@ const workflowDoc = `# 能力基线工作流
 ${legacyLayout ? `- 基线：\`docs/能力基线/\`
 - 切片 plan：\`docs/superpowers/plans/\`
 - 归档 plan：\`docs/superpowers/plans/archive/\`
-- 脚本：\`.claude/scripts/\`` : `- 基线：\`docs/compass/baselines/\`
+- 脚本：由罗盘插件提供` : `- 基线：\`docs/compass/baselines/\`
 - 切片 plan：\`docs/compass/cuts/\`
 - 归档 plan：\`docs/compass/cuts/archive/\`
 - 模块扫描报告：\`docs/compass/surveys/\`
 - audit 报告：\`docs/compass/audits/\`
-- 脚本：\`scripts/compass/\``}
+- 脚本：由罗盘插件提供`}
 
 ## 动作语义
 
@@ -289,18 +277,12 @@ const agentsSection = `<!-- compass-workflow:start -->
 2. 跨多文件 / 改 contract / 数据模型 / 路由的改造，先写切片 plan，经用户确认后再实施。
 3. 改动落地后，必须 \`/同步 <模块>\` 回写基线并归档 plan。
 
-**脚本触发：**
-- 新建 / 更新 baseline、创建 / 归档切片、完成同步后，刷新罗盘首页：\`node ${layout.scriptDir}/compass-index.mjs --write\`
-- \`/审计 <模块>\` 时，先跑：\`node ${layout.scriptDir}/baseline-freshness.mjs <模块>\`
-- 用户询问整体罗盘健康度 / drift / 哪些基线过期时，跑：\`node ${layout.scriptDir}/baseline-drift-check.mjs\`
-- 项目接入后、升级后或布局异常时，跑：\`node ${layout.scriptDir}/compass-doctor.mjs\`
-- 想检查基线是否足够具体、可审计时，跑：\`node ${layout.scriptDir}/compass-baseline-lint.mjs\`
-- 创建基线草稿时，优先跑：\`node ${layout.scriptDir}/compass-new-baseline.mjs --module <模块> --paths <源码路径>\`
-- 创建切片草稿时，优先跑：\`node ${layout.scriptDir}/compass-new-cut.mjs --module <模块> --topic <主题>\`
-- \`/探查\` 需要客观信号时，跑：\`node ${layout.scriptDir}/compass-survey-stats.mjs\`
+**罗盘命令通过 compass-workflow 插件 skill 触发：**
+- 刷新罗盘首页、检查漂移、审计基线：使用 \`/审计\`、\`/同步\` 等命令
+- 创建基线/切片草稿、检查健康度：通过罗盘 skill 触发对应脚本
 - 小 bug / 单组件样式 / 一次性脚本等非罗盘场景，不需要跑罗盘脚本。
 
-Codex 可通过自然语言触发本插件；Claude Code 可通过插件 skill 或项目本地命令使用同一套方法。项目规则以本 \`AGENTS.md\` 为准。
+Codex 可通过自然语言触发本插件；Claude Code 可通过插件 skill 使用同一套方法。项目规则以本 \`AGENTS.md\` 为准。
 <!-- compass-workflow:end -->`;
 
 function upsertAgents() {
@@ -339,7 +321,6 @@ for (const dir of [
   layout.cutArchiveDir,
   layout.surveyDir,
   layout.auditDir,
-  layout.scriptDir,
 ]) {
   if (ensureDir(join(cwd, dir))) created.push(dir);
 }
@@ -357,37 +338,9 @@ if (writeIfMissing(join(cwd, layout.workflowPath), workflowDoc)) {
   created.push(layout.workflowPath);
 }
 
-if (copyIfMissing(join(scriptDir, "baseline-freshness.mjs"), join(cwd, layout.scriptDir, "baseline-freshness.mjs"))) {
-  created.push(`${layout.scriptDir}/baseline-freshness.mjs`);
-}
-if (copyIfMissing(join(scriptDir, "baseline-drift-check.mjs"), join(cwd, layout.scriptDir, "baseline-drift-check.mjs"))) {
-  created.push(`${layout.scriptDir}/baseline-drift-check.mjs`);
-}
-if (copyIfMissing(join(scriptDir, "compass-index.mjs"), join(cwd, layout.scriptDir, "compass-index.mjs"))) {
-  created.push(`${layout.scriptDir}/compass-index.mjs`);
-}
-if (copyIfMissing(join(scriptDir, "compass-doctor.mjs"), join(cwd, layout.scriptDir, "compass-doctor.mjs"))) {
-  created.push(`${layout.scriptDir}/compass-doctor.mjs`);
-}
-if (copyIfMissing(join(scriptDir, "compass-baseline-lint.mjs"), join(cwd, layout.scriptDir, "compass-baseline-lint.mjs"))) {
-  created.push(`${layout.scriptDir}/compass-baseline-lint.mjs`);
-}
-if (copyIfMissing(join(scriptDir, "compass-new-cut.mjs"), join(cwd, layout.scriptDir, "compass-new-cut.mjs"))) {
-  created.push(`${layout.scriptDir}/compass-new-cut.mjs`);
-}
-if (copyIfMissing(join(scriptDir, "compass-new-baseline.mjs"), join(cwd, layout.scriptDir, "compass-new-baseline.mjs"))) {
-  created.push(`${layout.scriptDir}/compass-new-baseline.mjs`);
-}
-if (copyIfMissing(join(scriptDir, "compass-survey-stats.mjs"), join(cwd, layout.scriptDir, "compass-survey-stats.mjs"))) {
-  created.push(`${layout.scriptDir}/compass-survey-stats.mjs`);
-}
-if (copyIfMissing(join(scriptDir, "compass-migrate-legacy.mjs"), join(cwd, layout.scriptDir, "compass-migrate-legacy.mjs"))) {
-  created.push(`${layout.scriptDir}/compass-migrate-legacy.mjs`);
-}
-
 if (writeIfMissing(join(cwd, layout.indexPath), `# Compass Index
 
-> Run \`node ${layout.scriptDir}/compass-index.mjs --write\` to refresh this dashboard.
+> 罗盘脚本由 compass-workflow 插件提供，通过罗盘 skill 触发。
 
 ## Current Truth
 
@@ -400,19 +353,6 @@ Active slice plans live in \`${layout.cutDir}/\`; completed slices move to \`${l
 ## Snapshots
 
 Surveys live in \`${layout.surveyDir}/\`; audits live in \`${layout.auditDir}/\`.
-
-## Commands
-
-\`\`\`bash
-node ${layout.scriptDir}/compass-index.mjs --write
-node ${layout.scriptDir}/baseline-drift-check.mjs
-node ${layout.scriptDir}/baseline-freshness.mjs <module>
-node ${layout.scriptDir}/compass-doctor.mjs
-node ${layout.scriptDir}/compass-baseline-lint.mjs
-node ${layout.scriptDir}/compass-new-baseline.mjs --module <module> --paths <path>
-node ${layout.scriptDir}/compass-new-cut.mjs --module <module> --topic <topic>
-node ${layout.scriptDir}/compass-survey-stats.mjs
-\`\`\`
 `)) {
   created.push(layout.indexPath);
 }
@@ -428,6 +368,6 @@ if (created.length) {
   console.log("\nCreated/updated:");
   created.forEach((p) => console.log(`  - ${p}`));
 } else {
-  console.log("\nNo template/script files changed.");
+  console.log("\nNo template files changed.");
 }
 console.log("\nNext: ask the agent to 探查 an unfamiliar project, or 建立基线 for the first module you want under control.");

@@ -25,17 +25,9 @@
 - `surveys/`：日期快照。允许过期
 - `audits/`：日期验证快照。允许过期
 
-刷新仪表盘：
+刷新仪表盘：通过罗盘 skill 触发 `compass-index.mjs --write`。
 
-```bash
-node scripts/compass/compass-index.mjs --write
-```
-
-检查基线是否足够具体、可审计：
-
-```bash
-node scripts/compass/compass-baseline-lint.mjs
-```
+检查基线是否足够具体、可审计：通过罗盘 skill 触发 `compass-baseline-lint.mjs`。
 
 这个检查只验证结构质量：元数据、占位符、核心章节、行为契约句式、`[可测]` 标记和 `baseline-paths` 是否存在；不替代人工/agent 对代码真相的审计。
 
