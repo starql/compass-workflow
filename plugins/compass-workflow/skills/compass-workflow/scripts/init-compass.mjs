@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 
 const scriptDir = dirname(fileURLToPath(import.meta.url));
 const skillRoot = dirname(scriptDir);
-const VERSION = "0.2.3";
+const VERSION = "0.2.4";
 
 function usage() {
   return `Usage: node init-compass.mjs [--root <path>] [--force] [--claude-link] [--legacy-layout] [--version]
