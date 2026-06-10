@@ -35,7 +35,7 @@ plugins/compass-workflow/         # 插件源码与分发包（唯一编辑目�
 - `baseline-guard.mjs`：读取 stdin 的 hook JSON，对比 git status 与 baseline-paths，智能静默进行中 cut 声明的模块
 - `compass-baseline-lint.mjs`：检查基线是否足够具体、可审计，不判断业务内容真假
 - `check.mjs`：零依赖检查 JSON、插件结构、初始化和 hook smoke tests
-- `release.mjs`：发版脚本，从 `package.json` 读取当前版本，要求工作区干净，升版后运行 `npm run check`，再只提交发布相关文件并打 tag
+- `release.mjs`：发版脚本，从 `package.json` 读取当前版本，要求工作区干净，升版后运行 `npm run check`，再只提交发布相关文件、打 tag 并 push
 
 ## 版本管理
 
@@ -47,7 +47,7 @@ pnpm release:minor       # --minor，0.2.0 → 0.3.0
 pnpm release:major       # --major，0.2.0 → 1.0.0
 ```
 
-`release.mjs` 会自动把版本写入 4 个 JSON 文件 + 插件内 `init-compass.mjs` 的 `VERSION` 常量，然后 commit + tag。
+`release.mjs` 会自动把版本写入 5 个 JSON 文件 + 插件内 `init-compass.mjs` 的 `VERSION` 常量，然后 commit + tag + push。
 
 ## 关键约定
 

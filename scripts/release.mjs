@@ -116,10 +116,11 @@ if (!changed) {
   );
   run(`git commit -m "chore: bump version to ${newVersion}"`);
   run(`git tag v${newVersion}`);
+  const currentBranch = execSync("git rev-parse --abbrev-ref HEAD", { cwd: repoRoot, encoding: "utf8" }).trim();
+  run(`git push origin ${currentBranch} --tags`);
   if (dryRun) {
-    console.log(`\nDry run complete. Tag v${newVersion} would be created locally.`);
+    console.log(`\nDry run complete. Tag v${newVersion} would be created locally and pushed with ${currentBranch}.`);
   } else {
-    console.log(`\nDone. Tag v${newVersion} created locally.`);
-    console.log(`Push with: git push origin main --tags`);
+    console.log(`\nDone. Tag v${newVersion} created and pushed with ${currentBranch}.`);
   }
 }

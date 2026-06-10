@@ -224,7 +224,7 @@ AI 跑 `node scripts/compass/baseline-drift-check.mjs`，告诉你哪些 fresh�
 - 给一个目标项目初始化或升级罗盘后，跑 `node scripts/compass/compass-doctor.mjs` 看布局和元数据是否健康。
 - 写完或同步一份复杂基线后，可跑 `node scripts/compass/compass-baseline-lint.mjs` 看它是否足够具体、可审计。
 - 改动涉及已有复杂模块时，先看基线；落地后同步基线并刷新 index。
-- 发版前确保工作区只包含本次发布需要的文件，再用 `pnpm release`。
+- 发版前确保工作区只包含本次发布需要的文件，再用 `pnpm release`，脚本会自动 commit、tag 并 push。
 
 ## 用户从哪里看
 
@@ -327,7 +327,7 @@ AI 跑 `node scripts/compass/baseline-drift-check.mjs`，告诉你哪些 fresh�
 
 ```bash
 pnpm check          # JSON + 插件结构 + smoke tests
-pnpm release        # patch 升版 + commit + tag
+pnpm release        # patch 升版 + commit + tag + push
 pnpm release:minor  # minor 升版
 pnpm release:major  # major 升版
 ```

@@ -98,6 +98,12 @@ runCheck("release keeps plugin and marketplace versions in sync", () => {
   if (!release.includes('".agents/plugins/marketplace.json"')) {
     throw new Error("release script must stage Codex marketplace version");
   }
+  if (!release.includes("git rev-parse --abbrev-ref HEAD")) {
+    throw new Error("release script must detect the current branch before pushing");
+  }
+  if (!release.includes("git push origin ${currentBranch} --tags")) {
+    throw new Error("release script must automatically push the release commit and tags");
+  }
   pass("release keeps plugin and marketplace versions in sync");
 });
 
