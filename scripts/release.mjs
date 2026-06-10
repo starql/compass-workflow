@@ -80,6 +80,7 @@ replaceVersion("package.json", versionPattern, `"version": "${newVersion}"`);
 replaceVersion("plugins/compass-workflow/.claude-plugin/plugin.json", versionPattern, `"version": "${newVersion}"`);
 replaceVersion("plugins/compass-workflow/.codex-plugin/plugin.json", versionPattern, `"version": "${newVersion}"`);
 replaceVersion(".claude-plugin/marketplace.json", versionPattern, `"version": "${newVersion}"`);
+replaceVersion(".agents/plugins/marketplace.json", versionPattern, `"version": "${newVersion}"`);
 
 // 2. init-compass.mjs VERSION constant
 const initVersionPattern = new RegExp(
@@ -106,6 +107,7 @@ if (!changed) {
       "git add",
       "package.json",
       ".claude-plugin/marketplace.json",
+      ".agents/plugins/marketplace.json",
       "plugins/compass-workflow/.claude-plugin/plugin.json",
       "plugins/compass-workflow/.codex-plugin/plugin.json",
       "plugins/compass-workflow/hooks",

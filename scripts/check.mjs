@@ -75,6 +75,32 @@ runCheck("manifest and marketplace JSON parse", () => {
   ].forEach(checkJson);
 });
 
+runCheck("release keeps plugin and marketplace versions in sync", () => {
+  const pkg = readJson("package.json");
+  const codexPlugin = readJson("plugins/compass-workflow/.codex-plugin/plugin.json");
+  const claudePlugin = readJson("plugins/compass-workflow/.claude-plugin/plugin.json");
+  const claudeMarketplace = readJson(".claude-plugin/marketplace.json");
+  const codexMarketplace = readJson(".agents/plugins/marketplace.json");
+  const release = readFileSync(join(repoRoot, "scripts/release.mjs"), "utf8");
+  const expected = pkg.version;
+  const versions = [
+    ["Codex plugin", codexPlugin.version],
+    ["Claude plugin", claudePlugin.version],
+    ["Claude marketplace", claudeMarketplace.plugins?.[0]?.version],
+    ["Codex marketplace", codexMarketplace.plugins?.[0]?.version],
+  ];
+  for (const [name, version] of versions) {
+    if (version !== expected) throw new Error(`${name} version ${version || "(missing)"} does not match package ${expected}`);
+  }
+  if (!release.includes('replaceVersion(".agents/plugins/marketplace.json"')) {
+    throw new Error("release script must update Codex marketplace version");
+  }
+  if (!release.includes('".agents/plugins/marketplace.json"')) {
+    throw new Error("release script must stage Codex marketplace version");
+  }
+  pass("release keeps plugin and marketplace versions in sync");
+});
+
 runCheck("Codex plugin manifest has required bundle paths", () => {
   const manifest = readJson("plugins/compass-workflow/.codex-plugin/plugin.json");
   if (manifest.name !== "compass-workflow") throw new Error("unexpected plugin name");
