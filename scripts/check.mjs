@@ -48,10 +48,10 @@ function commitAll(root, message) {
   execFileSync("git", ["commit", "-qm", message], { cwd: root });
 }
 
-function runBaselineGuard(root) {
+function runBaselineGuard(root, args = []) {
   return spawnSync(
     "node",
-    ["plugins/compass-workflow/skills/compass-workflow/scripts/baseline-guard.mjs"],
+    ["plugins/compass-workflow/skills/compass-workflow/scripts/baseline-guard.mjs", ...args],
     {
       cwd: repoRoot,
       input: JSON.stringify({ cwd: root }),
@@ -183,6 +183,11 @@ runCheck("natural-language trigger docs cover baseline lint", () => {
   }
   for (const phrase of ["自然语言触发方式", "用罗盘检查这个项目的基线质量", "用罗盘 lint 一下基线"]) {
     if (!readme.includes(phrase)) throw new Error(`README.md missing natural-language trigger example: ${phrase}`);
+  }
+  for (const phrase of ["baseline-guard.mjs --strict", "降频", "提交/发版前强检查"]) {
+    if (!readme.includes(phrase) || !skill.includes(phrase)) {
+      throw new Error(`README.md and SKILL.md should document strict/low-noise guard behavior: ${phrase}`);
+    }
   }
   pass("natural-language trigger docs cover baseline lint");
 });
@@ -547,10 +552,41 @@ runCheck("baseline guard reports v2 drift", () => {
     const result = runBaselineGuard(root);
     if (result.status !== 2) throw new Error(`expected exit 2, got ${result.status}`);
     if (!result.stderr.includes("foo")) throw new Error("expected stale module in stderr");
+    if (result.stderr.includes("请只用一两句话") || result.stderr.includes("不要擅自执行")) {
+      throw new Error(`hook leaked internal instructions: ${result.stderr}`);
+    }
+    const repeat = runBaselineGuard(root);
+    if (repeat.status !== 0) throw new Error(`expected duplicate reminder to be silent, got ${repeat.status}: ${repeat.stderr}`);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
   pass("baseline guard reports v2 drift");
+});
+
+runCheck("baseline guard strict mode always reports drift", () => {
+  const root = mkdtempSync(join(tmpdir(), "compass-check-strict-hook-"));
+  try {
+    initGitRepo(root);
+    mkdirSync(join(root, "docs/compass/baselines"), { recursive: true });
+    mkdirSync(join(root, "src/foo"), { recursive: true });
+    writeFileSync(join(root, "src/foo/a.txt"), "initial\n");
+    writeFileSync(
+      join(root, "docs/compass/baselines/foo.md"),
+      "# foo\n<!-- baseline-paths: src/foo -->\n<!-- verified-at: 2026-06-10 -->\n<!-- code-anchor: none -->\n",
+    );
+    commitAll(root, "init");
+    writeFileSync(join(root, "src/foo/a.txt"), "changed\n");
+    const first = runBaselineGuard(root, ["--strict"]);
+    const second = runBaselineGuard(root, ["--strict"]);
+    for (const result of [first, second]) {
+      if (result.status !== 2) throw new Error(`expected strict exit 2, got ${result.status}`);
+      if (!result.stderr.includes("提交/发版前")) throw new Error(`strict output should mention commit/release preflight: ${result.stderr}`);
+      if (!result.stderr.includes("foo")) throw new Error("expected stale module in strict stderr");
+    }
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+  pass("baseline guard strict mode always reports drift");
 });
 
 runCheck("baseline guard reports legacy drift", () => {

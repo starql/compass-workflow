@@ -99,6 +99,12 @@ node plugins/compass-workflow/skills/compass-workflow/scripts/init-compass.mjs -
 
 `compass-workflow` 插件自带 Stop 事件 hook：`plugins/compass-workflow/hooks/hooks.json` 会调用插件内的 `baseline-guard.mjs`，在对话收尾时检查“源码改了但能力基线没同步”的风险。
 
+平时 Stop hook 只做轻提醒，并对同一工作区同一批模块降频；提交/发版前强检查可以手动运行：
+
+```bash
+node scripts/compass/baseline-guard.mjs --strict
+```
+
 旧版本曾支持通过 `init-compass --with-hooks` 安装项目级 `.claude/hooks/`。该方式已退役；旧项目若保留了 `.claude/hooks/baseline-guard.mjs` 和 `.claude/settings.json` 中对应 Stop hook，可删除它们以避免重复提醒。
 
 ## 核心概念
@@ -315,7 +321,7 @@ AI 跑 `node scripts/compass/baseline-drift-check.mjs`，告诉你哪些 fresh�
 | `compass-index.mjs --write` | 刷新仪表盘 | 基线/切片/同步 后 | `刷新罗盘首页` |
 | `baseline-freshness.mjs <模块>` | 单模块漂移检查 | 审计时 | `审计 <模块> 的基线` |
 | `baseline-drift-check.mjs` | 全局漂移检查 | 问整体健康度或哪些基线还能信时 | `检查哪些基线过期` |
-| `baseline-guard.mjs` | Stop hook 兜底 | 随插件级 hook 在对话收尾触发 | 自动触发，不需要手动说 |
+| `baseline-guard.mjs` | 基线同步提醒 | Stop hook 轻提醒；提交/发版前用 `--strict` 强检查 | 自动触发，或说 `提交前强检查一下基线同步` |
 | `compass-doctor.mjs` | 罗盘健康检查 | 初始化后、升级后、感觉项目布局不对时 | `检查这个项目的罗盘健康度` |
 | `compass-baseline-lint.mjs` | 基线质量检查 | 写完/同步基线后，检查元数据、占位符、核心章节和可测行为契约 | `用罗盘检查这个项目的基线质量` / `用罗盘 lint 一下基线` |
 | `compass-new-baseline.mjs` | 创建基线草稿 | 建新模块基线时，自动补元数据占位 | `给 <模块> 建立能力基线` |

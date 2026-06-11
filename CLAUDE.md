@@ -32,7 +32,7 @@ plugins/compass-workflow/         # 插件源码与分发包（唯一编辑目�
 - `init-compass.mjs`：幂等初始化，支持 `--legacy-layout`（旧中文路径布局）、`--force`（覆盖已有模板）、`--claude-link`（创建 CLAUDE.md 引用 AGENTS.md）
 - `compass-index.mjs`：自动检测 v2/legacy 布局，从基线元数据生成仪表盘表格
 - `baseline-freshness.mjs` / `baseline-drift-check.mjs`：读取 baseline 顶部的 `baseline-paths` 和 `code-anchor` 元数据，通过 git log 确定性计算漂移
-- `baseline-guard.mjs`：读取 stdin 的 hook JSON，对比 git status 与 baseline-paths，智能静默进行中 cut 声明的模块
+- `baseline-guard.mjs`：读取 stdin 的 hook JSON，对比 git status 与 baseline-paths，智能静默进行中 cut 声明的模块；Stop hook 轻提醒并降频，`--strict` 用于提交/发版前强检查
 - `compass-baseline-lint.mjs`：检查基线是否足够具体、可审计，不判断业务内容真假
 - `check.mjs`：零依赖检查 JSON、插件结构、初始化和 hook smoke tests
 - `release.mjs`：发版脚本，从 `package.json` 读取当前版本，要求工作区干净，升版后运行 `npm run check`，再只提交发布相关文件、打 tag 并 push

@@ -163,7 +163,7 @@ node <skill-dir>/scripts/baseline-drift-check.mjs
 - `compass-index.mjs`：刷新 `docs/compass/index.md`。
 - `baseline-freshness.mjs`：检查单个模块基线是否过期。
 - `baseline-drift-check.mjs`：检查所有基线与代码是否存在漂移。
-- `baseline-guard.mjs`：Claude Code Stop hook 兜底提醒。
+- `baseline-guard.mjs`：Claude Code Stop hook 轻提醒；`--strict` 用于提交/发版前强检查。
 - `compass-doctor.mjs`：检查目标项目罗盘布局、模板、元数据和旧 hook 残留。
 - `compass-baseline-lint.mjs`：检查基线是否足够具体、可审计；不判断业务内容真假。
 - `compass-new-baseline.mjs`：创建带必需元数据的基线草稿。
@@ -173,15 +173,15 @@ node <skill-dir>/scripts/baseline-drift-check.mjs
 - `compass-scan-plans.mjs`：扫描 `~/.claude/plans/` 和 `~/.codex/plans/`，发现可能与当前项目相关的外部方案。
 - `compass-import-plan.mjs`：将外部方案导入 `docs/compass/cuts/`，添加 `baseline-module` 标记，原文件不动。
 
-自然语言触发：用户说”检查基线质量 / 用罗盘 lint 一下基线 / 看看基线是否可审计”时跑 `compass-baseline-lint.mjs`；说”检查罗盘健康度”时跑 `compass-doctor.mjs`；说”哪些基线过期 / 哪些基线还能信”时跑 `baseline-drift-check.mjs`；说”有没有其他方案 / 扫描外部方案 / 有没有之前写的 plan”时跑 `compass-scan-plans.mjs`。
+自然语言触发：用户说”检查基线质量 / 用罗盘 lint 一下基线 / 看看基线是否可审计”时跑 `compass-baseline-lint.mjs`；说”检查罗盘健康度”时跑 `compass-doctor.mjs`；说”哪些基线过期 / 哪些基线还能信”时跑 `baseline-drift-check.mjs`；说”提交/发版前强检查基线同步”时跑 `baseline-guard.mjs --strict`；说”有没有其他方案 / 扫描外部方案 / 有没有之前写的 plan”时跑 `compass-scan-plans.mjs`。
 
 ## Hook
 
-插件提供 Claude Code Stop hook：`hooks/hooks.json` 调用 `baseline-guard.mjs`，在对话收尾时提醒“源码改了但基线没同步”。
+插件提供 Claude Code Stop hook：`hooks/hooks.json` 调用 `baseline-guard.mjs`，在对话收尾时轻提醒“源码改了但基线没同步”。同一工作区同一批模块会降频，避免重复打扰。
 
 注意：
 
-- hook 是提醒，不是强制拦截。
+- hook 是提醒，不是强制拦截；提交/发版前强检查使用 `baseline-guard.mjs --strict`。
 - hook 不自动执行 `/同步`。
 - hook 不修改代码或文档。
 - Codex 当前主要使用 skill 和脚本，不依赖这个 Stop hook。

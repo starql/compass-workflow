@@ -3,8 +3,10 @@
 // 检测"某模块源码有未提交改动，但其能力基线文档未同步"，在对话收尾时提醒 /sync。
 // 数据源：baseline 文件顶部的 `<!-- baseline-paths: a, b -->` 标注。
 // 失败开放：任何异常一律 exit 0，绝不因 hook 自身问题卡住用户。
-import { readFileSync, readdirSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { execSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 function readStdin() {
@@ -18,6 +20,7 @@ function readStdin() {
 }
 
 async function main() {
+  const strict = process.argv.includes("--strict");
   const raw = await readStdin();
   let input = {};
   try {
@@ -130,12 +133,40 @@ async function main() {
 
   if (stale.length === 0) return 0;
 
-  process.stderr.write(
-    `[能力基线兜底] 这些模块的源码有未提交改动，但能力基线未同步：${stale.join("、")}。\n` +
-      `请只用一两句话提醒用户：改完记得同步 <模块> 的基线，把新的代码状态写回去。\n` +
-      `不要擅自执行 /sync、不要改基线或任何文件、不要继续别的工作；用户若表示先不 sync，照办即可。\n`,
-  );
+  const fingerprint = createHash("sha1")
+    .update(JSON.stringify({ cwd, stale: stale.slice().sort(), changed: changedPaths.slice().sort() }))
+    .digest("hex");
+  if (!strict && seenRecently(cwd, fingerprint)) return 0;
+
+  process.stderr.write(formatReminder(stale, strict));
   return 2;
+}
+
+function seenRecently(cwd, fingerprint) {
+  try {
+    const cacheDir = join(tmpdir(), "compass-baseline-guard");
+    mkdirSync(cacheDir, { recursive: true });
+    const key = createHash("sha1").update(cwd).digest("hex");
+    const cachePath = join(cacheDir, `${key}.txt`);
+    if (existsSync(cachePath) && readFileSync(cachePath, "utf8").trim() === fingerprint) return true;
+    writeFileSync(cachePath, `${fingerprint}\n`);
+  } catch {
+    return false;
+  }
+  return false;
+}
+
+function summarizeModules(modules) {
+  if (modules.length <= 3) return modules.join("、");
+  return `${modules.slice(0, 3).join("、")} 等 ${modules.length} 个模块`;
+}
+
+function formatReminder(stale, strict) {
+  const modules = summarizeModules(stale);
+  if (strict) {
+    return `罗盘强提醒：提交/发版前请先同步 ${modules} 的能力基线，或明确决定暂不同步。\n`;
+  }
+  return `罗盘提醒：${modules} 有源码改动，能力基线尚未同步。收尾前记得同步。\n`;
 }
 
 main()
