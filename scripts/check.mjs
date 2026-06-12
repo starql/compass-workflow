@@ -192,6 +192,25 @@ runCheck("natural-language trigger docs cover baseline lint", () => {
   pass("natural-language trigger docs cover baseline lint");
 });
 
+runCheck("sync policy docs keep routine work low-noise", () => {
+  const skill = readFileSync(join(repoRoot, "plugins/compass-workflow/skills/compass-workflow/SKILL.md"), "utf8");
+  const readme = readFileSync(join(repoRoot, "README.md"), "utf8");
+  const init = readFileSync(join(repoRoot, "plugins/compass-workflow/skills/compass-workflow/scripts/init-compass.mjs"), "utf8");
+  for (const [name, content] of [
+    ["SKILL.md", skill],
+    ["README.md", readme],
+    ["init-compass.mjs", init],
+  ]) {
+    for (const phrase of ["改变基线断言", "延迟同步", "小 bug"]) {
+      if (!content.includes(phrase)) throw new Error(`${name} missing low-noise sync phrase: ${phrase}`);
+    }
+  }
+  if (init.includes("本模块每次改动落地后，必须")) {
+    throw new Error("init-compass template should not require sync after every tiny module edit");
+  }
+  pass("sync policy docs keep routine work low-noise");
+});
+
 runCheck("compass doctor reports healthy initialized repo", () => {
   const root = mkdtempSync(join(tmpdir(), "compass-check-doctor-"));
   try {
