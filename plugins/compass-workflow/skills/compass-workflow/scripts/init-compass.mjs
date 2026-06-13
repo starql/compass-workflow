@@ -268,7 +268,7 @@ ${legacyLayout ? `- 基线：\`docs/能力基线/\`
 `;
 
 const agentWorkflowSection = `<!-- compass-agent-workflow:start -->
-## AI 协作流程（通用）
+## 罗盘自动调用流程
 
 本区块由 compass-workflow 维护，描述跨项目通用协作流程。项目命令、禁止事项、目录结构、业务术语、baseline 路径映射等项目事实规则，应维护在本文件其他章节。
 

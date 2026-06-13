@@ -95,9 +95,9 @@ node plugins/compass-workflow/skills/compass-workflow/scripts/init-compass.mjs -
 
 初始化后不要立刻给所有模块建基线——要动哪个复杂模块，才给哪个模块建基线。项目陌生或已失控，先做 `/探查`。
 
-### AGENTS.md 协作流程区块
+### 罗盘自动调用流程
 
-初始化和升级会维护 `AGENTS.md` 里的 `compass-agent-workflow` 标准区块。它只负责通用协作流程：任务分级、罗盘命令边界、sync 判断标准、doctor / upgrade 边界和收尾汇报格式。
+初始化和升级会维护 `AGENTS.md` 里的 `compass-agent-workflow` 标准区块，正式名称是「罗盘自动调用流程」。它只负责通用协作流程：任务分级、罗盘命令边界、sync 判断标准、doctor / upgrade 边界和收尾汇报格式。
 
 项目事实规则仍由项目自己的 `AGENTS.md` 章节维护，例如项目命令、禁止事项、目录结构、业务术语、baseline 路径映射、环境和部署约定。罗盘升级只替换 marked block，不应该覆盖这些项目事实规则。
 
@@ -171,11 +171,11 @@ implement 实施
 ```text
 docs/compass/
 ├── index.md                 # 用户查看入口，罗盘仪表盘
-├── workflow.md              # 本项目内的罗盘说明
+├── 工作流.md                 # 本项目内的罗盘说明
 ├── baselines/               # 当前实现状态，不能随便过期
-│   └── _template.md
+│   └── _模板.md
 ├── cuts/                    # 进行中的切片 plan
-│   ├── _template.md
+│   ├── _模板.md
 │   └── archive/             # 已完成切片
 ├── surveys/                 # 模块扫描报告，日期快照
 └── audits/                  # 审计报告，日期快照
@@ -340,6 +340,10 @@ AI 跑 `node scripts/compass/baseline-drift-check.mjs`，告诉你哪些 fresh�
 | `compass-migrate-legacy.mjs` | 旧布局迁移 | 从 `docs/能力基线` / `docs/superpowers/plans` 迁到 `docs/compass` | `把旧罗盘布局迁移到 v2` |
 | `compass-upgrade.mjs` | 执行项目规则升级 | 会改目标项目 `AGENTS.md`、`CLAUDE.md`、模板和 workflow；若发现 `workflow.md` / `_template.md` 等 legacy v2 旧入口，会改成指向 `工作流.md` / `_模板.md` 的兼容入口；最后调用 doctor 只读复核 | `升级这个项目的罗盘规则` |
 | `codex-thread-export.mjs --analyze-compass` | 导出并分析 Codex 对话 | 只读读取本机 Codex 对话；只写导出目录；用于复盘罗盘噪音和改进点 | `导出这些 Codex 会话并分析罗盘使用情况` |
+
+### 自然语言触发的验收边界
+
+当前自然语言触发由 plugin metadata、SKILL.md 触发说明和脚本 smoke test 共同支撑；它能验收“agent 收到这类话应该调用哪个脚本”和“脚本行为正确”。Codex 外壳本身还没有独立确定性 router，也没有真实 UI 端到端测试，所以不能把它描述成完全脱离 agent prompt 的强制路由。
 
 发版不用记版本号：
 

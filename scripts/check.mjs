@@ -216,10 +216,38 @@ runCheck("docs describe legacy v2 entry compatibility", () => {
   pass("docs describe legacy v2 entry compatibility");
 });
 
+runCheck("README canonical v2 layout uses Chinese entry filenames", () => {
+  const readme = readFileSync(join(repoRoot, "README.md"), "utf8");
+  const match = readme.match(/## 初始化后的目录结构[\s\S]*?## 日常使用/);
+  if (!match) throw new Error("README.md missing initialized layout section");
+  const section = match[0];
+  for (const phrase of ["工作流.md", "_模板.md"]) {
+    if (!section.includes(phrase)) throw new Error(`README.md canonical layout missing: ${phrase}`);
+  }
+  for (const stalePath of ["workflow.md", "_template.md"]) {
+    if (section.includes(stalePath)) {
+      throw new Error(`README.md canonical layout should not list legacy path: ${stalePath}`);
+    }
+  }
+  pass("README canonical v2 layout uses Chinese entry filenames");
+});
+
+runCheck("Codex natural-language trigger docs state validation boundary", () => {
+  const readme = readFileSync(join(repoRoot, "README.md"), "utf8");
+  const skill = readFileSync(join(repoRoot, "plugins/compass-workflow/skills/compass-workflow/SKILL.md"), "utf8");
+  for (const phrase of ["自然语言触发的验收边界", "plugin metadata", "smoke test", "没有独立确定性 router"]) {
+    if (!readme.includes(phrase)) throw new Error(`README.md missing Codex trigger validation boundary: ${phrase}`);
+  }
+  for (const phrase of ["自然语言触发", "依赖 skill / agent prompt 遵守", "没有独立确定性 router"]) {
+    if (!skill.includes(phrase)) throw new Error(`SKILL.md missing Codex trigger validation boundary: ${phrase}`);
+  }
+  pass("Codex natural-language trigger docs state validation boundary");
+});
+
 runCheck("docs describe AGENTS agent workflow block", () => {
   const skill = readFileSync(join(repoRoot, "plugins/compass-workflow/skills/compass-workflow/SKILL.md"), "utf8");
   const readme = readFileSync(join(repoRoot, "README.md"), "utf8");
-  for (const phrase of ["compass-agent-workflow", "任务分级", "项目事实规则"]) {
+  for (const phrase of ["compass-agent-workflow", "罗盘自动调用流程", "任务分级", "项目事实规则"]) {
     if (!readme.includes(phrase)) throw new Error(`README.md missing AGENTS workflow guidance: ${phrase}`);
     if (!skill.includes(phrase)) throw new Error(`SKILL.md missing AGENTS workflow guidance: ${phrase}`);
   }
@@ -383,7 +411,7 @@ runCheck("compass upgrade refreshes project guidance", () => {
     if (agents.includes("改动落地后，必须")) throw new Error("old sync rule was not replaced");
     if (!agents.includes("改变基线断言")) throw new Error("new sync policy missing from AGENTS.md");
     if (!agents.includes("<!-- compass-agent-workflow:start -->")) throw new Error("AGENTS.md missing agent workflow block after upgrade");
-    if (!agents.includes("任务分级") || !agents.includes("是否需要 sync：是/否")) {
+    if (!agents.includes("罗盘自动调用流程") || !agents.includes("任务分级") || !agents.includes("是否需要 sync：是/否")) {
       throw new Error("agent workflow block should define task tiers and completion report format");
     }
     if (!agents.includes("项目事实规则保留")) throw new Error("upgrade should preserve project-specific AGENTS.md content");
@@ -858,7 +886,7 @@ runCheck("init-compass smoke test creates no project hook", () => {
     if (!agents.includes("<!-- compass-agent-workflow:start -->")) {
       throw new Error("AGENTS.md should include compass-agent-workflow block");
     }
-    for (const phrase of ["任务分级", "先读基线", "先写切片", "是否需要 sync：是/否"]) {
+    for (const phrase of ["罗盘自动调用流程", "任务分级", "先读基线", "先写切片", "是否需要 sync：是/否"]) {
       if (!agents.includes(phrase)) throw new Error(`agent workflow block missing phrase: ${phrase}`);
     }
     if (existsSync(join(root, ".claude/hooks/baseline-guard.mjs"))) {

@@ -159,7 +159,7 @@ node <skill-dir>/scripts/baseline-drift-check.mjs
 
 所有脚本位于本 SKILL.md 所在目录的 `scripts/` 子目录下。下文 `<skill-dir>` 均指此目录。
 
-`init-compass.mjs` / `compass-upgrade.mjs` 会维护 `AGENTS.md` 的 `compass-agent-workflow` 标准区块，只写任务分级、罗盘边界、sync 判断和收尾汇报；项目命令、禁止事项、目录结构、业务术语、baseline 路径映射等项目事实规则留在其他章节。
+`init-compass.mjs` / `compass-upgrade.mjs` 会维护 `AGENTS.md` 的 `compass-agent-workflow` 标准区块，名称是“罗盘自动调用流程”，只写任务分级、罗盘边界、sync 判断和收尾汇报；项目事实规则留在其他章节。
 - `init-compass.mjs`：初始化目标项目罗盘目录和模板。
 - `compass-index.mjs`：刷新 `docs/compass/index.md`。
 - `baseline-freshness.mjs`：检查单个模块基线是否过期。
@@ -176,7 +176,7 @@ node <skill-dir>/scripts/baseline-drift-check.mjs
 - `compass-upgrade.mjs`：会修改目标项目规则文件和模板；发现 legacy v2 `workflow.md` / `_template.md` 时改成指向 `工作流.md` / `_模板.md` 的兼容入口；最后调用 doctor 只读复核。
 - `codex-thread-export.mjs`：只读读取 Codex thread，写入导出目录；加 `--analyze-compass` 生成罗盘使用分析。
 
-自然语言触发：用户说”检查基线质量 / 用罗盘 lint 一下基线 / 看看基线是否可审计”时跑 `compass-baseline-lint.mjs`；说”检查罗盘健康度”时跑 `compass-doctor.mjs`；说”哪些基线过期 / 哪些基线还能信”时跑 `baseline-drift-check.mjs`；说”提交/发版前强检查基线同步”时跑 `baseline-guard.mjs --strict`；说”有没有其他方案 / 扫描外部方案 / 有没有之前写的 plan”时跑 `compass-scan-plans.mjs`；说”升级罗盘/更新项目规则”时跑 `compass-upgrade.mjs`；说”导出/拉取 Codex 对话并分析罗盘使用”时跑 `codex-thread-export.mjs --analyze-compass`。
+自然语言触发：用户说”检查基线质量 / 用罗盘 lint 一下基线 / 看看基线是否可审计”时跑 `compass-baseline-lint.mjs`；说”检查罗盘健康度”时跑 `compass-doctor.mjs`；说”哪些基线过期 / 哪些基线还能信”时跑 `baseline-drift-check.mjs`；说”提交/发版前强检查基线同步”时跑 `baseline-guard.mjs --strict`；说”有没有其他方案 / 扫描外部方案 / 有没有之前写的 plan”时跑 `compass-scan-plans.mjs`；说”升级罗盘/更新项目规则”时跑 `compass-upgrade.mjs`；说”导出/拉取 Codex 对话并分析罗盘使用”时跑 `codex-thread-export.mjs --analyze-compass`。这层依赖 skill / agent prompt 遵守，没有独立确定性 router。
 
 ## Hook
 
