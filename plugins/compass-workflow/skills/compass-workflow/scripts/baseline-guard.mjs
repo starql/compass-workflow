@@ -120,14 +120,15 @@ async function main() {
       .filter((s) => s && !s.startsWith("<"));
     if (paths.length === 0) continue;
 
-    const srcTouched = changedPaths.some((c) => paths.some((p) => c.startsWith(p)));
-    if (!srcTouched) continue;
+    const touchedPaths = changedPaths.filter((c) => paths.some((p) => c.startsWith(p)));
+    if (touchedPaths.length === 0) continue;
     const baselineTouched = changedPaths.some(
       (c) => c.endsWith(`${layout.baselinePathFragment}/${f}`) || c === join(layout.baselinePathFragment, f),
     );
     if (baselineTouched) continue;
     const modName = f.replace(/\.md$/, "");
     if (inProgress.has(modName)) continue; // 该模块正被进行中的 cut 施工，静默
+    if (touchedPaths.every(isLowRiskPath)) continue;
     stale.push(modName);
   }
 
@@ -161,12 +162,22 @@ function summarizeModules(modules) {
   return `${modules.slice(0, 3).join("、")} 等 ${modules.length} 个模块`;
 }
 
+function isLowRiskPath(path) {
+  const lower = path.toLowerCase();
+  return [
+    /(^|\/)(__tests__|tests?|test|spec)\//,
+    /(^|\/)[^/]+\.(test|spec)\.[cm]?[jt]sx?$/,
+    /\.(md|mdx|css|scss|less|styl|snap|png|jpe?g|gif|svg|webp)$/i,
+    /(^|\/)(readme|changelog|license)(\.[^/]*)?$/i,
+  ].some((pattern) => pattern.test(lower));
+}
+
 function formatReminder(stale, strict) {
   const modules = summarizeModules(stale);
   if (strict) {
     return `罗盘强提醒：提交/发版前请先同步 ${modules} 的能力基线，或明确决定暂不同步。\n`;
   }
-  return `罗盘提醒：${modules} 有源码改动，能力基线尚未同步。收尾前记得同步。\n`;
+  return `罗盘提醒：${modules} 有源码改动。若本次改变了基线断言，收尾前同步能力基线；小 bug、小样式、文案或测试补充可延迟同步或跳过。\n`;
 }
 
 main()

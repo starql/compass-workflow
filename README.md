@@ -325,18 +325,23 @@ AI 跑 `node scripts/compass/baseline-drift-check.mjs`，告诉你哪些 fresh�
 | `compass-index.mjs --write` | 刷新仪表盘 | 基线/切片/同步 后 | `刷新罗盘首页` |
 | `baseline-freshness.mjs <模块>` | 单模块漂移检查 | 审计时 | `审计 <模块> 的基线` |
 | `baseline-drift-check.mjs` | 全局漂移检查 | 问整体健康度或哪些基线还能信时 | `检查哪些基线过期` |
-| `baseline-guard.mjs` | 基线同步提醒 | Stop hook 轻提醒；提交/发版前用 `--strict` 强检查 | 自动触发，或说 `提交前强检查一下基线同步` |
-| `compass-doctor.mjs` | 罗盘健康检查 | 初始化后、升级后、感觉项目布局不对时 | `检查这个项目的罗盘健康度` |
+| `baseline-guard.mjs` | 基线同步提醒 | Stop hook 轻提醒；低风险小改静默；提交/发版前用 `--strict` 强检查 | 自动触发，或说 `提交前强检查一下基线同步` |
+| `compass-doctor.mjs` | 只读健康检查 | 不改文件；检查布局、模板、旧 hook、旧同步规则 | `检查这个项目的罗盘健康度` |
 | `compass-baseline-lint.mjs` | 基线质量检查 | 写完/同步基线后，检查元数据、占位符、核心章节和可测行为契约 | `用罗盘检查这个项目的基线质量` / `用罗盘 lint 一下基线` |
 | `compass-new-baseline.mjs` | 创建基线草稿 | 建新模块基线时，自动补元数据占位 | `给 <模块> 建立能力基线` |
 | `compass-new-cut.mjs` | 创建切片草稿 | 写新切片时，避免手写模板漏元数据 | `给 <模块> 写一个切片，主题是 <主题>` |
 | `compass-survey-stats.mjs` | 探查统计 | `/探查` 前收集文件数、行数、churn、测试和巨石文件 | `用罗盘探查这个项目` |
 | `compass-migrate-legacy.mjs` | 旧布局迁移 | 从 `docs/能力基线` / `docs/superpowers/plans` 迁到 `docs/compass` | `把旧罗盘布局迁移到 v2` |
+| `compass-upgrade.mjs` | 执行项目规则升级 | 会改目标项目 `AGENTS.md`、`CLAUDE.md`、模板和 workflow；最后调用 doctor 只读复核 | `升级这个项目的罗盘规则` |
+| `codex-thread-export.mjs --analyze-compass` | 导出并分析 Codex 对话 | 只读读取本机 Codex 对话；只写导出目录；用于复盘罗盘噪音和改进点 | `导出这些 Codex 会话并分析罗盘使用情况` |
 
 发版不用记版本号：
 
 ```bash
 pnpm check          # JSON + 插件结构 + smoke tests
+pnpm export:threads -- --out exports/codex-threads/manual <thread-id...>
+pnpm export:threads -- --analyze-compass --out exports/codex-threads/manual <thread-id...>
+pnpm upgrade:project -- --root /path/to/project
 pnpm release        # patch 升版 + commit + tag + push
 pnpm release:minor  # minor 升版
 pnpm release:major  # major 升版

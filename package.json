@@ -5,6 +5,8 @@
   "description": "Compass Workflow — AI 编码长项目导航系统",
   "scripts": {
     "check": "node scripts/check.mjs",
+    "export:threads": "node scripts/codex-thread-export.mjs",
+    "upgrade:project": "node plugins/compass-workflow/skills/compass-workflow/scripts/compass-upgrade.mjs",
     "release": "node scripts/release.mjs --patch",
     "release:patch": "node scripts/release.mjs --patch",
     "release:minor": "node scripts/release.mjs --minor",

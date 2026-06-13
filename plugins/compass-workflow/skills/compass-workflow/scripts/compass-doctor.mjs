@@ -9,7 +9,8 @@ const args = process.argv.slice(2);
 function usage() {
   console.error(`Usage: node compass-doctor.mjs [--root <path>] [--json]
 
-Checks Compass directories, templates, baseline metadata, and retired project hooks.`);
+Read-only health check. It reports Compass directories, templates, baseline metadata,
+retired project hooks, and stale sync rules. It does not modify project files.`);
 }
 
 function readArg(name) {
@@ -31,6 +32,12 @@ const root = resolve(readArg("--root") || process.cwd());
 const json = hasFlag("--json");
 const errors = [];
 const warnings = [];
+const staleSyncPolicyPatterns = [
+  /改动落地后，必须\s*`?\/同步/,
+  /每次改动落地后，必须/,
+  /模块改动后，跑\s*`?\/同步/,
+  /实施后同步基线/,
+];
 
 function relExists(path) {
   return existsSync(join(root, path));
@@ -42,6 +49,19 @@ function requirePath(path) {
 
 function warnPath(path, message) {
   if (relExists(path)) warnings.push(message || `unexpected ${path}`);
+}
+
+function warnStaleSyncPolicy(path) {
+  if (!relExists(path)) return;
+  let content = "";
+  try {
+    content = readFileSync(join(root, path), "utf8");
+  } catch {
+    return;
+  }
+  if (staleSyncPolicyPatterns.some((pattern) => pattern.test(content))) {
+    warnings.push(`stale sync policy in ${path}: doctor is read-only; run compass-upgrade.mjs to refresh project guidance so only changes that alter baseline assertions require sync`);
+  }
 }
 
 const hasV2 = relExists("docs/compass");
@@ -108,6 +128,14 @@ if (layout) {
   for (const issue of baselineQuality.infos) {
     warnings.push(`baseline quality: ${issue.file}: ${issue.message}`);
   }
+
+  [
+    "AGENTS.md",
+    "CLAUDE.md",
+    layout.workflowPath,
+    `${layout.baselineDir}/_模板.md`,
+    `${layout.cutDir}/_模板.md`,
+  ].forEach(warnStaleSyncPolicy);
 }
 
 if (!relExists("AGENTS.md")) warnings.push("missing AGENTS.md compass guidance");

@@ -48,6 +48,10 @@ function commitAll(root, message) {
   execFileSync("git", ["commit", "-qm", message], { cwd: root });
 }
 
+function escapeSql(value) {
+  return String(value).replaceAll("'", "''");
+}
+
 function runBaselineGuard(root, args = []) {
   return spawnSync(
     "node",
@@ -196,19 +200,163 @@ runCheck("sync policy docs keep routine work low-noise", () => {
   const skill = readFileSync(join(repoRoot, "plugins/compass-workflow/skills/compass-workflow/SKILL.md"), "utf8");
   const readme = readFileSync(join(repoRoot, "README.md"), "utf8");
   const init = readFileSync(join(repoRoot, "plugins/compass-workflow/skills/compass-workflow/scripts/init-compass.mjs"), "utf8");
+  const newBaseline = readFileSync(join(repoRoot, "plugins/compass-workflow/skills/compass-workflow/scripts/compass-new-baseline.mjs"), "utf8");
   for (const [name, content] of [
     ["SKILL.md", skill],
     ["README.md", readme],
     ["init-compass.mjs", init],
+    ["compass-new-baseline.mjs", newBaseline],
   ]) {
     for (const phrase of ["改变基线断言", "延迟同步", "小 bug"]) {
       if (!content.includes(phrase)) throw new Error(`${name} missing low-noise sync phrase: ${phrase}`);
     }
   }
-  if (init.includes("本模块每次改动落地后，必须")) {
-    throw new Error("init-compass template should not require sync after every tiny module edit");
+  for (const [name, content] of [
+    ["init-compass.mjs", init],
+    ["compass-new-baseline.mjs", newBaseline],
+  ]) {
+    for (const phrase of ["本模块每次改动落地后，必须", "修改本模块后必须同步更新本文件"]) {
+      if (content.includes(phrase)) {
+        throw new Error(`${name} should not require sync after every tiny module edit`);
+      }
+    }
   }
   pass("sync policy docs keep routine work low-noise");
+});
+
+runCheck("codex thread exporter writes raw json and markdown", () => {
+  const root = mkdtempSync(join(tmpdir(), "compass-check-thread-export-"));
+  try {
+    const codexHome = join(root, ".codex");
+    const sqliteDir = join(codexHome, "sqlite");
+    const sessionDir = join(codexHome, "sessions", "2026", "06", "13");
+    const outDir = join(root, "exports");
+    const threadId = "019etest-thread-export";
+    const rolloutPath = join(sessionDir, `rollout-2026-06-13T10-00-00-${threadId}.jsonl`);
+    mkdirSync(sqliteDir, { recursive: true });
+    mkdirSync(sessionDir, { recursive: true });
+    writeFileSync(
+      rolloutPath,
+      [
+        JSON.stringify({ timestamp: "2026-06-13T02:00:00.000Z", type: "session_meta", payload: { id: threadId, cwd: "/tmp/project" } }),
+        JSON.stringify({ timestamp: "2026-06-13T02:00:01.000Z", type: "user_message", payload: { text: "用罗盘看一下这个模块" } }),
+        JSON.stringify({ timestamp: "2026-06-13T02:00:02.000Z", type: "agent_message", payload: { text: "我会先读基线再写切片。" } }),
+      ].join("\n") + "\n",
+    );
+    execFileSync("sqlite3", [
+      join(sqliteDir, "state_5.sqlite"),
+      [
+        "create table threads (id text primary key, rollout_path text not null, title text not null, cwd text not null, created_at integer not null, updated_at integer not null, preview text not null default '');",
+        `insert into threads (id, rollout_path, title, cwd, created_at, updated_at, preview) values ('${threadId}', '${escapeSql(rolloutPath)}', '导出测试线程', '/tmp/project', 1781325600, 1781325602, 'preview');`,
+      ].join(" "),
+    ]);
+    const result = spawnSync(
+      "node",
+      ["scripts/codex-thread-export.mjs", "--codex-home", codexHome, "--out", outDir, threadId],
+      { cwd: repoRoot, encoding: "utf8" },
+    );
+    if (result.status !== 0) throw new Error(`exporter failed: ${result.stderr || result.stdout}`);
+    for (const path of [
+      "index.json",
+      "summary.md",
+      `${threadId}.jsonl`,
+      `${threadId}.json`,
+      `${threadId}.md`,
+    ]) {
+      if (!existsSync(join(outDir, path))) throw new Error(`missing export file: ${path}`);
+    }
+    const exported = JSON.parse(readFileSync(join(outDir, `${threadId}.json`), "utf8"));
+    if (exported.id !== threadId) throw new Error("exported JSON has wrong thread id");
+    if (exported.events.length !== 3) throw new Error(`expected 3 events, got ${exported.events.length}`);
+    const markdown = readFileSync(join(outDir, `${threadId}.md`), "utf8");
+    if (!markdown.includes("导出测试线程") || !markdown.includes("用罗盘看一下这个模块")) {
+      throw new Error("markdown export missed title or message text");
+    }
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+  pass("codex thread exporter writes raw json and markdown");
+});
+
+runCheck("codex thread exporter can analyze Compass usage", () => {
+  const root = mkdtempSync(join(tmpdir(), "compass-check-thread-analyze-"));
+  try {
+    const codexHome = join(root, ".codex");
+    const sqliteDir = join(codexHome, "sqlite");
+    const sessionDir = join(codexHome, "sessions", "2026", "06", "13");
+    const outDir = join(root, "exports");
+    const threadId = "019etest-thread-analyze";
+    const rolloutPath = join(sessionDir, `rollout-2026-06-13T10-10-00-${threadId}.jsonl`);
+    mkdirSync(sqliteDir, { recursive: true });
+    mkdirSync(sessionDir, { recursive: true });
+    writeFileSync(
+      rolloutPath,
+      [
+        JSON.stringify({ timestamp: "2026-06-13T02:10:00.000Z", type: "response_item", payload: { type: "message", role: "user", content: [{ type: "input_text", text: "修一个按钮样式" }] } }),
+        JSON.stringify({ timestamp: "2026-06-13T02:10:01.000Z", type: "response_item", payload: { type: "message", role: "assistant", content: [{ type: "output_text", text: "罗盘提醒：样式模块有源码改动，能力基线尚未同步。" }] } }),
+        JSON.stringify({ timestamp: "2026-06-13T02:10:02.000Z", type: "response_item", payload: { type: "message", role: "assistant", content: [{ type: "output_text", text: "我会同步基线并归档 cut。" }] } }),
+      ].join("\n") + "\n",
+    );
+    execFileSync("sqlite3", [
+      join(sqliteDir, "state_5.sqlite"),
+      [
+        "create table threads (id text primary key, rollout_path text not null, title text not null, cwd text not null, created_at integer not null, updated_at integer not null, preview text not null default '');",
+        `insert into threads (id, rollout_path, title, cwd, created_at, updated_at, preview) values ('${threadId}', '${escapeSql(rolloutPath)}', '罗盘分析测试线程', '/tmp/project', 1781326200, 1781326202, 'preview');`,
+      ].join(" "),
+    ]);
+    const result = spawnSync(
+      "node",
+      ["scripts/codex-thread-export.mjs", "--codex-home", codexHome, "--out", outDir, "--analyze-compass", threadId],
+      { cwd: repoRoot, encoding: "utf8" },
+    );
+    if (result.status !== 0) throw new Error(`exporter failed: ${result.stderr || result.stdout}`);
+    const reportPath = join(outDir, "compass-usage-analysis.md");
+    if (!existsSync(reportPath)) throw new Error("missing Compass analysis report");
+    const report = readFileSync(reportPath, "utf8");
+    for (const phrase of ["罗盘实际使用情况", "hook 提醒", "优化建议"]) {
+      if (!report.includes(phrase)) throw new Error(`analysis report missing: ${phrase}`);
+    }
+    const help = spawnSync("node", ["scripts/codex-thread-export.mjs", "--help"], { cwd: repoRoot, encoding: "utf8" });
+    if (!help.stderr.includes("read-only") || !help.stderr.includes("writes only to") || !help.stderr.includes("--analyze-compass")) {
+      throw new Error("thread exporter help must clarify read-only/export-only boundary");
+    }
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+  pass("codex thread exporter can analyze Compass usage");
+});
+
+runCheck("compass upgrade refreshes project guidance", () => {
+  const root = mkdtempSync(join(tmpdir(), "compass-check-upgrade-"));
+  try {
+    execFileSync(
+      "node",
+      ["plugins/compass-workflow/skills/compass-workflow/scripts/init-compass.mjs", "--root", root, "--claude-link"],
+      { cwd: repoRoot, stdio: "pipe" },
+    );
+    writeFileSync(
+      join(root, "AGENTS.md"),
+      "# AGENTS.md\n\n<!-- compass-workflow:start -->\n## 罗盘工作流 / 能力基线\n\n3. 改动落地后，必须 `/同步 <模块>` 回写基线并归档 plan。\n<!-- compass-workflow:end -->\n",
+    );
+    writeFileSync(join(root, "CLAUDE.md"), "# CLAUDE.md\n\n旧规则\n");
+    const result = spawnSync(
+      "node",
+      ["plugins/compass-workflow/skills/compass-workflow/scripts/compass-upgrade.mjs", "--root", root, "--skip-plugin-update"],
+      { cwd: repoRoot, encoding: "utf8" },
+    );
+    if (result.status !== 0) throw new Error(`upgrade failed: ${result.stderr || result.stdout}`);
+    if (!result.stdout.includes("Mutates project guidance") || !result.stdout.includes("doctor verification")) {
+      throw new Error(`upgrade output must clarify mutating boundary and doctor verification: ${result.stdout}`);
+    }
+    const agents = readFileSync(join(root, "AGENTS.md"), "utf8");
+    const claude = readFileSync(join(root, "CLAUDE.md"), "utf8");
+    if (agents.includes("改动落地后，必须")) throw new Error("old sync rule was not replaced");
+    if (!agents.includes("改变基线断言")) throw new Error("new sync policy missing from AGENTS.md");
+    if (!claude.includes("@AGENTS.md")) throw new Error("CLAUDE.md should reference AGENTS.md after upgrade");
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+  pass("compass upgrade refreshes project guidance");
 });
 
 runCheck("compass doctor reports healthy initialized repo", () => {
@@ -232,6 +380,40 @@ runCheck("compass doctor reports healthy initialized repo", () => {
     rmSync(root, { recursive: true, force: true });
   }
   pass("compass doctor reports healthy initialized repo");
+});
+
+runCheck("compass doctor warns about stale sync policy", () => {
+  const root = mkdtempSync(join(tmpdir(), "compass-check-doctor-stale-policy-"));
+  try {
+    execFileSync(
+      "node",
+      ["plugins/compass-workflow/skills/compass-workflow/scripts/init-compass.mjs", "--root", root],
+      { cwd: repoRoot, stdio: "pipe" },
+    );
+    writeFileSync(
+      join(root, "AGENTS.md"),
+      "# AGENTS.md\n\n<!-- compass-workflow:start -->\n3. 改动落地后，必须 `/同步 <模块>` 回写基线并归档 plan。\n<!-- compass-workflow:end -->\n",
+    );
+    const result = spawnSync(
+      "node",
+      ["plugins/compass-workflow/skills/compass-workflow/scripts/compass-doctor.mjs", "--root", root],
+      { cwd: repoRoot, encoding: "utf8" },
+    );
+    if (result.status !== 0) throw new Error(`doctor should warn, not fail: ${result.stdout || result.stderr}`);
+    if (!result.stdout.includes("stale sync policy")) {
+      throw new Error(`doctor missed stale sync policy warning: ${result.stdout.trim()}`);
+    }
+    if (!result.stdout.includes("doctor is read-only") || !result.stdout.includes("compass-upgrade.mjs")) {
+      throw new Error(`doctor warning should point to upgrade without implying mutation: ${result.stdout.trim()}`);
+    }
+    const help = spawnSync("node", ["plugins/compass-workflow/skills/compass-workflow/scripts/compass-doctor.mjs", "--help"], { cwd: repoRoot, encoding: "utf8" });
+    if (!help.stderr.includes("Read-only health check") || !help.stderr.includes("does not modify project files")) {
+      throw new Error("doctor help must clarify read-only boundary");
+    }
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+  pass("compass doctor warns about stale sync policy");
 });
 
 runCheck("compass new-cut creates active cut with module marker", () => {
@@ -580,6 +762,27 @@ runCheck("baseline guard reports v2 drift", () => {
     rmSync(root, { recursive: true, force: true });
   }
   pass("baseline guard reports v2 drift");
+});
+
+runCheck("baseline guard stays quiet for low-risk routine edits", () => {
+  const root = mkdtempSync(join(tmpdir(), "compass-check-low-risk-hook-"));
+  try {
+    initGitRepo(root);
+    mkdirSync(join(root, "docs/compass/baselines"), { recursive: true });
+    mkdirSync(join(root, "src/foo"), { recursive: true });
+    writeFileSync(join(root, "src/foo/foo.test.js"), "test('ok', () => {});\n");
+    writeFileSync(
+      join(root, "docs/compass/baselines/foo.md"),
+      "# foo\n<!-- baseline-paths: src/foo -->\n<!-- verified-at: 2026-06-10 -->\n<!-- code-anchor: none -->\n",
+    );
+    commitAll(root, "init");
+    writeFileSync(join(root, "src/foo/foo.test.js"), "test('ok', () => {});\ntest('still ok', () => {});\n");
+    const result = runBaselineGuard(root);
+    if (result.status !== 0) throw new Error(`expected low-risk edit to be silent, got ${result.status}: ${result.stderr}`);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+  pass("baseline guard stays quiet for low-risk routine edits");
 });
 
 runCheck("baseline guard strict mode always reports drift", () => {
