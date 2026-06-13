@@ -13,7 +13,8 @@ function usage() {
 
 Mutates project guidance: may update installed Compass plugins, refresh AGENTS.md
 and Compass templates through init-compass --force, ensure CLAUDE.md references
-@AGENTS.md, then run compass-doctor as read-only verification.`);
+@AGENTS.md, neutralize legacy v2 entry aliases, then run compass-doctor as
+read-only verification.`);
 }
 
 function readArg(name) {
@@ -62,6 +63,9 @@ const initArgs = [join(scriptDir, "init-compass.mjs"), "--root", root, "--force"
 if (legacyLayout) initArgs.push("--legacy-layout");
 execFileSync("node", initArgs, { stdio: "pipe" });
 actions.push("project Compass templates refreshed");
+
+const aliasActions = neutralizeLegacyV2Aliases(root, legacyLayout);
+actions.push(...aliasActions);
 
 const claudeStatus = ensureClaudeReferencesAgents(root);
 actions.push(`CLAUDE.md ${claudeStatus}`);
@@ -123,4 +127,36 @@ function ensureClaudeReferencesAgents(projectRoot) {
   if (current.includes("@AGENTS.md")) return "already references @AGENTS.md";
   writeFileSync(path, `${current.replace(/\s*$/, "")}\n\n@AGENTS.md\n`);
   return "updated with @AGENTS.md";
+}
+
+function neutralizeLegacyV2Aliases(projectRoot, isLegacyLayout) {
+  if (isLegacyLayout) return [];
+  const aliases = [
+    {
+      path: "docs/compass/workflow.md",
+      canonical: "docs/compass/工作流.md",
+      title: "罗盘工作流",
+    },
+    {
+      path: "docs/compass/baselines/_template.md",
+      canonical: "docs/compass/baselines/_模板.md",
+      title: "基线模板",
+    },
+    {
+      path: "docs/compass/cuts/_template.md",
+      canonical: "docs/compass/cuts/_模板.md",
+      title: "切片模板",
+    },
+  ];
+  const updated = [];
+  for (const alias of aliases) {
+    const target = join(projectRoot, alias.path);
+    if (!existsSync(target)) continue;
+    writeFileSync(
+      target,
+      `# 兼容入口：${alias.title}\n\n此文件是旧路径兼容入口。当前规则以 \`${alias.canonical}\` 为准；请不要在这里维护第二份规则。\n\n同步边界：只有改变基线断言或完成切片时才需要 \`/同步 <模块>\`；小 bug、小样式、文案、日志、测试补充、局部防御性修复或纯机械改名可跳过或延迟同步。\n`,
+    );
+    updated.push(`legacy alias neutralized: ${alias.path}`);
+  }
+  return updated;
 }

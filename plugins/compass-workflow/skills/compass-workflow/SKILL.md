@@ -159,12 +159,13 @@ node <skill-dir>/scripts/baseline-drift-check.mjs
 
 所有脚本位于本 SKILL.md 所在目录的 `scripts/` 子目录下。下文 `<skill-dir>` 均指此目录。
 
+`init-compass.mjs` / `compass-upgrade.mjs` 会维护 `AGENTS.md` 的 `compass-agent-workflow` 标准区块，只写任务分级、罗盘边界、sync 判断和收尾汇报；项目命令、禁止事项、目录结构、业务术语、baseline 路径映射等项目事实规则留在其他章节。
 - `init-compass.mjs`：初始化目标项目罗盘目录和模板。
 - `compass-index.mjs`：刷新 `docs/compass/index.md`。
 - `baseline-freshness.mjs`：检查单个模块基线是否过期。
 - `baseline-drift-check.mjs`：检查所有基线与代码是否存在漂移。
 - `baseline-guard.mjs`：Stop hook 轻提醒，低风险小改静默；`--strict` 用于提交/发版前强检查。
-- `compass-doctor.mjs`：只读检查罗盘布局、模板、元数据、旧 hook 和旧同步规则。
+- `compass-doctor.mjs`：只读检查罗盘布局、模板、元数据、legacy v2 兼容入口、旧 hook 和旧同步规则。
 - `compass-baseline-lint.mjs`：检查基线是否足够具体、可审计；不判断业务内容真假。
 - `compass-new-baseline.mjs`：创建带必需元数据的基线草稿。
 - `compass-new-cut.mjs`：创建带 `baseline-module` 标记的切片草稿。
@@ -172,7 +173,7 @@ node <skill-dir>/scripts/baseline-drift-check.mjs
 - `compass-migrate-legacy.mjs`：把 legacy `docs/能力基线` / `docs/superpowers/plans` 复制迁移到 v2 `docs/compass`。
 - `compass-scan-plans.mjs`：扫描 `~/.claude/plans/` 和 `~/.codex/plans/`，发现可能与当前项目相关的外部方案。
 - `compass-import-plan.mjs`：将外部方案导入 `docs/compass/cuts/`，添加 `baseline-module` 标记，原文件不动。
-- `compass-upgrade.mjs`：会修改目标项目规则文件和模板；最后调用 doctor 只读复核。
+- `compass-upgrade.mjs`：会修改目标项目规则文件和模板；发现 legacy v2 `workflow.md` / `_template.md` 时改成指向 `工作流.md` / `_模板.md` 的兼容入口；最后调用 doctor 只读复核。
 - `codex-thread-export.mjs`：只读读取 Codex thread，写入导出目录；加 `--analyze-compass` 生成罗盘使用分析。
 
 自然语言触发：用户说”检查基线质量 / 用罗盘 lint 一下基线 / 看看基线是否可审计”时跑 `compass-baseline-lint.mjs`；说”检查罗盘健康度”时跑 `compass-doctor.mjs`；说”哪些基线过期 / 哪些基线还能信”时跑 `baseline-drift-check.mjs`；说”提交/发版前强检查基线同步”时跑 `baseline-guard.mjs --strict`；说”有没有其他方案 / 扫描外部方案 / 有没有之前写的 plan”时跑 `compass-scan-plans.mjs`；说”升级罗盘/更新项目规则”时跑 `compass-upgrade.mjs`；说”导出/拉取 Codex 对话并分析罗盘使用”时跑 `codex-thread-export.mjs --analyze-compass`。

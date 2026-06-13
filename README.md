@@ -95,6 +95,12 @@ node plugins/compass-workflow/skills/compass-workflow/scripts/init-compass.mjs -
 
 初始化后不要立刻给所有模块建基线——要动哪个复杂模块，才给哪个模块建基线。项目陌生或已失控，先做 `/探查`。
 
+### AGENTS.md 协作流程区块
+
+初始化和升级会维护 `AGENTS.md` 里的 `compass-agent-workflow` 标准区块。它只负责通用协作流程：任务分级、罗盘命令边界、sync 判断标准、doctor / upgrade 边界和收尾汇报格式。
+
+项目事实规则仍由项目自己的 `AGENTS.md` 章节维护，例如项目命令、禁止事项、目录结构、业务术语、baseline 路径映射、环境和部署约定。罗盘升级只替换 marked block，不应该覆盖这些项目事实规则。
+
 ## Hook 兜底
 
 `compass-workflow` 插件自带 Stop 事件 hook：`plugins/compass-workflow/hooks/hooks.json` 会调用插件内的 `baseline-guard.mjs`，在对话收尾时检查“源码改了但能力基线没同步”的风险。
@@ -326,13 +332,13 @@ AI 跑 `node scripts/compass/baseline-drift-check.mjs`，告诉你哪些 fresh�
 | `baseline-freshness.mjs <模块>` | 单模块漂移检查 | 审计时 | `审计 <模块> 的基线` |
 | `baseline-drift-check.mjs` | 全局漂移检查 | 问整体健康度或哪些基线还能信时 | `检查哪些基线过期` |
 | `baseline-guard.mjs` | 基线同步提醒 | Stop hook 轻提醒；低风险小改静默；提交/发版前用 `--strict` 强检查 | 自动触发，或说 `提交前强检查一下基线同步` |
-| `compass-doctor.mjs` | 只读健康检查 | 不改文件；检查布局、模板、旧 hook、旧同步规则 | `检查这个项目的罗盘健康度` |
+| `compass-doctor.mjs` | 只读健康检查 | 不改文件；检查布局、模板、legacy v2 兼容入口、旧 hook、旧同步规则 | `检查这个项目的罗盘健康度` |
 | `compass-baseline-lint.mjs` | 基线质量检查 | 写完/同步基线后，检查元数据、占位符、核心章节和可测行为契约 | `用罗盘检查这个项目的基线质量` / `用罗盘 lint 一下基线` |
 | `compass-new-baseline.mjs` | 创建基线草稿 | 建新模块基线时，自动补元数据占位 | `给 <模块> 建立能力基线` |
 | `compass-new-cut.mjs` | 创建切片草稿 | 写新切片时，避免手写模板漏元数据 | `给 <模块> 写一个切片，主题是 <主题>` |
 | `compass-survey-stats.mjs` | 探查统计 | `/探查` 前收集文件数、行数、churn、测试和巨石文件 | `用罗盘探查这个项目` |
 | `compass-migrate-legacy.mjs` | 旧布局迁移 | 从 `docs/能力基线` / `docs/superpowers/plans` 迁到 `docs/compass` | `把旧罗盘布局迁移到 v2` |
-| `compass-upgrade.mjs` | 执行项目规则升级 | 会改目标项目 `AGENTS.md`、`CLAUDE.md`、模板和 workflow；最后调用 doctor 只读复核 | `升级这个项目的罗盘规则` |
+| `compass-upgrade.mjs` | 执行项目规则升级 | 会改目标项目 `AGENTS.md`、`CLAUDE.md`、模板和 workflow；若发现 `workflow.md` / `_template.md` 等 legacy v2 旧入口，会改成指向 `工作流.md` / `_模板.md` 的兼容入口；最后调用 doctor 只读复核 | `升级这个项目的罗盘规则` |
 | `codex-thread-export.mjs --analyze-compass` | 导出并分析 Codex 对话 | 只读读取本机 Codex 对话；只写导出目录；用于复盘罗盘噪音和改进点 | `导出这些 Codex 会话并分析罗盘使用情况` |
 
 发版不用记版本号：

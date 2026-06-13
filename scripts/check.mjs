@@ -196,6 +196,36 @@ runCheck("natural-language trigger docs cover baseline lint", () => {
   pass("natural-language trigger docs cover baseline lint");
 });
 
+runCheck("docs describe legacy v2 entry compatibility", () => {
+  const skill = readFileSync(join(repoRoot, "plugins/compass-workflow/skills/compass-workflow/SKILL.md"), "utf8");
+  const readme = readFileSync(join(repoRoot, "README.md"), "utf8");
+  for (const phrase of ["legacy v2", "兼容入口", "workflow.md", "工作流.md"]) {
+    if (!readme.includes(phrase)) throw new Error(`README.md missing legacy entry guidance: ${phrase}`);
+  }
+  for (const phrase of ["legacy v2", "兼容入口"]) {
+    if (!skill.includes(phrase)) throw new Error(`SKILL.md missing legacy entry guidance: ${phrase}`);
+  }
+  const doctorHelp = spawnSync("node", ["plugins/compass-workflow/skills/compass-workflow/scripts/compass-doctor.mjs", "--help"], { cwd: repoRoot, encoding: "utf8" });
+  if (!doctorHelp.stderr.includes("legacy v2 entry aliases")) {
+    throw new Error("doctor help must mention legacy v2 entry alias classification");
+  }
+  const upgradeHelp = spawnSync("node", ["plugins/compass-workflow/skills/compass-workflow/scripts/compass-upgrade.mjs", "--help"], { cwd: repoRoot, encoding: "utf8" });
+  if (!upgradeHelp.stderr.includes("legacy v2 entry aliases")) {
+    throw new Error("upgrade help must mention legacy v2 entry alias neutralization");
+  }
+  pass("docs describe legacy v2 entry compatibility");
+});
+
+runCheck("docs describe AGENTS agent workflow block", () => {
+  const skill = readFileSync(join(repoRoot, "plugins/compass-workflow/skills/compass-workflow/SKILL.md"), "utf8");
+  const readme = readFileSync(join(repoRoot, "README.md"), "utf8");
+  for (const phrase of ["compass-agent-workflow", "任务分级", "项目事实规则"]) {
+    if (!readme.includes(phrase)) throw new Error(`README.md missing AGENTS workflow guidance: ${phrase}`);
+    if (!skill.includes(phrase)) throw new Error(`SKILL.md missing AGENTS workflow guidance: ${phrase}`);
+  }
+  pass("docs describe AGENTS agent workflow block");
+});
+
 runCheck("sync policy docs keep routine work low-noise", () => {
   const skill = readFileSync(join(repoRoot, "plugins/compass-workflow/skills/compass-workflow/SKILL.md"), "utf8");
   const readme = readFileSync(join(repoRoot, "README.md"), "utf8");
@@ -336,7 +366,7 @@ runCheck("compass upgrade refreshes project guidance", () => {
     );
     writeFileSync(
       join(root, "AGENTS.md"),
-      "# AGENTS.md\n\n<!-- compass-workflow:start -->\n## 罗盘工作流 / 能力基线\n\n3. 改动落地后，必须 `/同步 <模块>` 回写基线并归档 plan。\n<!-- compass-workflow:end -->\n",
+      "# AGENTS.md\n\n## 项目命令\n\n- 项目事实规则保留。\n\n<!-- compass-agent-workflow:start -->\n旧协作流程\n<!-- compass-agent-workflow:end -->\n\n<!-- compass-workflow:start -->\n## 罗盘工作流 / 能力基线\n\n3. 改动落地后，必须 `/同步 <模块>` 回写基线并归档 plan。\n<!-- compass-workflow:end -->\n",
     );
     writeFileSync(join(root, "CLAUDE.md"), "# CLAUDE.md\n\n旧规则\n");
     const result = spawnSync(
@@ -352,11 +382,87 @@ runCheck("compass upgrade refreshes project guidance", () => {
     const claude = readFileSync(join(root, "CLAUDE.md"), "utf8");
     if (agents.includes("改动落地后，必须")) throw new Error("old sync rule was not replaced");
     if (!agents.includes("改变基线断言")) throw new Error("new sync policy missing from AGENTS.md");
+    if (!agents.includes("<!-- compass-agent-workflow:start -->")) throw new Error("AGENTS.md missing agent workflow block after upgrade");
+    if (!agents.includes("任务分级") || !agents.includes("是否需要 sync：是/否")) {
+      throw new Error("agent workflow block should define task tiers and completion report format");
+    }
+    if (!agents.includes("项目事实规则保留")) throw new Error("upgrade should preserve project-specific AGENTS.md content");
     if (!claude.includes("@AGENTS.md")) throw new Error("CLAUDE.md should reference AGENTS.md after upgrade");
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
   pass("compass upgrade refreshes project guidance");
+});
+
+runCheck("compass upgrade neutralizes legacy v2 entry aliases", () => {
+  const root = mkdtempSync(join(tmpdir(), "compass-check-upgrade-aliases-"));
+  try {
+    execFileSync(
+      "node",
+      ["plugins/compass-workflow/skills/compass-workflow/scripts/init-compass.mjs", "--root", root],
+      { cwd: repoRoot, stdio: "pipe" },
+    );
+    writeFileSync(join(root, "docs/compass/workflow.md"), "# 旧工作流\n\n3. 改动落地后，必须 `/sync` 回写基线。\n");
+    writeFileSync(join(root, "docs/compass/baselines/_template.md"), "> 本模块每次改动落地后，必须 `/sync <模块>` 同步更新本文件。\n");
+    writeFileSync(join(root, "docs/compass/cuts/_template.md"), "### 阶段 N · 回写基线\n- [ ] `/sync <模块>`：更新基线对应条目，归档本 plan。\n");
+    const result = spawnSync(
+      "node",
+      ["plugins/compass-workflow/skills/compass-workflow/scripts/compass-upgrade.mjs", "--root", root, "--skip-plugin-update"],
+      { cwd: repoRoot, encoding: "utf8" },
+    );
+    if (result.status !== 0) throw new Error(`upgrade failed: ${result.stderr || result.stdout}`);
+    if (!result.stdout.includes("legacy alias neutralized")) {
+      throw new Error(`upgrade output should list neutralized legacy aliases: ${result.stdout.trim()}`);
+    }
+    for (const path of [
+      "docs/compass/workflow.md",
+      "docs/compass/baselines/_template.md",
+      "docs/compass/cuts/_template.md",
+    ]) {
+      const content = readFileSync(join(root, path), "utf8");
+      if (content.includes("改动落地后，必须") || content.includes("每次改动落地后，必须")) {
+        throw new Error(`${path} still contains stale hard-sync policy`);
+      }
+      if (!content.includes("兼容入口") || !content.includes("_模板.md") && path.includes("_template")) {
+        throw new Error(`${path} should become a clear legacy alias instead of another source of truth`);
+      }
+    }
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+  pass("compass upgrade neutralizes legacy v2 entry aliases");
+});
+
+runCheck("compass doctor classifies legacy v2 entry aliases", () => {
+  const root = mkdtempSync(join(tmpdir(), "compass-check-doctor-aliases-"));
+  try {
+    mkdirSync(join(root, "docs/compass/baselines"), { recursive: true });
+    mkdirSync(join(root, "docs/compass/cuts/archive"), { recursive: true });
+    mkdirSync(join(root, "docs/compass/surveys"), { recursive: true });
+    mkdirSync(join(root, "docs/compass/audits"), { recursive: true });
+    writeFileSync(join(root, "docs/compass/index.md"), "# Compass Index\n");
+    writeFileSync(join(root, "docs/compass/workflow.md"), "# 旧工作流\n\n3. 改动落地后，必须 `/sync` 回写基线。\n");
+    writeFileSync(join(root, "docs/compass/baselines/_template.md"), "> 本模块每次改动落地后，必须 `/sync <模块>` 同步更新本文件。\n");
+    writeFileSync(join(root, "docs/compass/cuts/_template.md"), "# cut template\n");
+    const result = spawnSync(
+      "node",
+      ["plugins/compass-workflow/skills/compass-workflow/scripts/compass-doctor.mjs", "--root", root],
+      { cwd: repoRoot, encoding: "utf8" },
+    );
+    if (result.status !== 0) throw new Error(`doctor should warn about legacy aliases, not fail layout: ${result.stdout}`);
+    if (result.stdout.includes("ERROR missing docs/compass/工作流.md")) {
+      throw new Error(`doctor should not fail missing canonical workflow when legacy alias exists: ${result.stdout.trim()}`);
+    }
+    if (!result.stdout.includes("legacy Compass v2 entry")) {
+      throw new Error(`doctor should classify legacy aliases clearly: ${result.stdout.trim()}`);
+    }
+    if (!result.stdout.includes("stale sync policy")) {
+      throw new Error(`doctor should still scan stale policy inside legacy aliases: ${result.stdout.trim()}`);
+    }
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+  pass("compass doctor classifies legacy v2 entry aliases");
 });
 
 runCheck("compass doctor reports healthy initialized repo", () => {
@@ -380,6 +486,34 @@ runCheck("compass doctor reports healthy initialized repo", () => {
     rmSync(root, { recursive: true, force: true });
   }
   pass("compass doctor reports healthy initialized repo");
+});
+
+runCheck("compass doctor warns when AGENTS agent workflow block is missing", () => {
+  const root = mkdtempSync(join(tmpdir(), "compass-check-doctor-agent-workflow-"));
+  try {
+    execFileSync(
+      "node",
+      ["plugins/compass-workflow/skills/compass-workflow/scripts/init-compass.mjs", "--root", root],
+      { cwd: repoRoot, stdio: "pipe" },
+    );
+    const agents = readFileSync(join(root, "AGENTS.md"), "utf8");
+    writeFileSync(
+      join(root, "AGENTS.md"),
+      agents.replace(/<!-- compass-agent-workflow:start -->[\s\S]*?<!-- compass-agent-workflow:end -->\n\n?/, ""),
+    );
+    const result = spawnSync(
+      "node",
+      ["plugins/compass-workflow/skills/compass-workflow/scripts/compass-doctor.mjs", "--root", root],
+      { cwd: repoRoot, encoding: "utf8" },
+    );
+    if (result.status !== 0) throw new Error(`doctor should warn, not fail: ${result.stdout}`);
+    if (!result.stdout.includes("missing compass-agent-workflow block")) {
+      throw new Error(`doctor should report missing agent workflow block: ${result.stdout.trim()}`);
+    }
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+  pass("compass doctor warns when AGENTS agent workflow block is missing");
 });
 
 runCheck("compass doctor warns about stale sync policy", () => {
@@ -719,6 +853,13 @@ runCheck("init-compass smoke test creates no project hook", () => {
       "docs/compass/baselines/_模板.md",
     ]) {
       if (!existsSync(join(root, path))) throw new Error(`missing initialized file: ${path}`);
+    }
+    const agents = readFileSync(join(root, "AGENTS.md"), "utf8");
+    if (!agents.includes("<!-- compass-agent-workflow:start -->")) {
+      throw new Error("AGENTS.md should include compass-agent-workflow block");
+    }
+    for (const phrase of ["任务分级", "先读基线", "先写切片", "是否需要 sync：是/否"]) {
+      if (!agents.includes(phrase)) throw new Error(`agent workflow block missing phrase: ${phrase}`);
     }
     if (existsSync(join(root, ".claude/hooks/baseline-guard.mjs"))) {
       throw new Error("project-level hook should not be created");

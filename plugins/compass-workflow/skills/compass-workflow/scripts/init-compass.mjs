@@ -267,6 +267,39 @@ ${legacyLayout ? `- 基线：\`docs/能力基线/\`
 - \`baseline-paths\` 是 drift 脚本和 hook 判断模块归属的依据。
 `;
 
+const agentWorkflowSection = `<!-- compass-agent-workflow:start -->
+## AI 协作流程（通用）
+
+本区块由 compass-workflow 维护，描述跨项目通用协作流程。项目命令、禁止事项、目录结构、业务术语、baseline 路径映射等项目事实规则，应维护在本文件其他章节。
+
+### 任务分级
+
+1. **直接执行**：小 bug、单组件样式、文案、补类型、补测试、lint、一次性脚本。
+2. **先读基线**：已有复杂模块的小范围行为修正，先读对应能力基线再改。
+3. **先写切片**：跨多文件、改 contract、数据模型、路由、权限、持久化、核心流程或跨模块行为，先写切片 plan，经用户确认后实施。
+4. **先建基线**：模块现实不清、没有可信基线，且马上要改非平凡模块时，先建立基线。
+
+### 罗盘边界
+
+- baseline 记录当前实现状态，不记录愿望。
+- cut 记录本次变更意图和验收，不改 baseline。
+- audit / doctor 是只读检查，不修改项目文件。
+- sync / upgrade 会修改文件：sync 回写模块基线，upgrade 刷新项目罗盘规则和模板。
+
+### sync 判断
+
+只有改变基线断言时才同步：模块职责、接口 contract、数据模型、路由、权限、持久化、跨模块行为、核心流程、明确写入基线的行为契约或维护判断。
+
+小 bug、小样式、文案、日志、测试补充、局部防御性修复或纯机械改名，未改变基线断言时可跳过或延迟同步。
+
+### 完成汇报
+
+每次收尾说明：
+
+- \`是否需要 sync：是/否\`
+- \`理由：...\`
+<!-- compass-agent-workflow:end -->`;
+
 const agentsSection = `<!-- compass-workflow:start -->
 ## 罗盘工作流 / 能力基线
 
@@ -285,21 +318,32 @@ const agentsSection = `<!-- compass-workflow:start -->
 Codex 可通过自然语言触发本插件；Claude Code 可通过插件 skill 使用同一套方法。项目规则以本 \`AGENTS.md\` 为准。
 <!-- compass-workflow:end -->`;
 
+function upsertMarkedSection(content, section, start, end, insertBefore = null) {
+  if (content.includes(start) && content.includes(end)) {
+    return content.replace(new RegExp(`${start}[\\s\\S]*?${end}`), section);
+  }
+  if (insertBefore && content.includes(insertBefore)) {
+    const index = content.indexOf(insertBefore);
+    return `${content.slice(0, index).replace(/\s*$/, "")}\n\n${section}\n\n${content.slice(index)}`;
+  }
+  return `${content.replace(/\s*$/, "")}\n\n${section}\n`;
+}
+
 function upsertAgents() {
   const path = join(cwd, "AGENTS.md");
-  const start = "<!-- compass-workflow:start -->";
-  const end = "<!-- compass-workflow:end -->";
+  const workflowStart = "<!-- compass-workflow:start -->";
+  const workflowEnd = "<!-- compass-workflow:end -->";
+  const agentStart = "<!-- compass-agent-workflow:start -->";
+  const agentEnd = "<!-- compass-agent-workflow:end -->";
   if (!existsSync(path)) {
-    writeFileSync(path, `# AGENTS.md\n\n${agentsSection}\n`);
+    writeFileSync(path, `# AGENTS.md\n\n${agentWorkflowSection}\n\n${agentsSection}\n`);
     return "created";
   }
   const current = readFileSync(path, "utf8");
-  if (current.includes(start) && current.includes(end)) {
-    const next = current.replace(new RegExp(`${start}[\\s\\S]*?${end}`), agentsSection);
-    if (next !== current) writeFileSync(path, next);
-    return "updated";
-  }
-  writeFileSync(path, `${current.replace(/\s*$/, "")}\n\n${agentsSection}\n`);
+  let next = upsertMarkedSection(current, agentWorkflowSection, agentStart, agentEnd, workflowStart);
+  next = upsertMarkedSection(next, agentsSection, workflowStart, workflowEnd);
+  if (next !== current) writeFileSync(path, next);
+  if (current.includes(workflowStart) || current.includes(agentStart)) return "updated";
   return "appended";
 }
 

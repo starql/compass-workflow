@@ -10,7 +10,7 @@ function usage() {
   console.error(`Usage: node compass-doctor.mjs [--root <path>] [--json]
 
 Read-only health check. It reports Compass directories, templates, baseline metadata,
-retired project hooks, and stale sync rules. It does not modify project files.`);
+legacy v2 entry aliases, retired project hooks, and stale sync rules. It does not modify project files.`);
 }
 
 function readArg(name) {
@@ -33,9 +33,10 @@ const json = hasFlag("--json");
 const errors = [];
 const warnings = [];
 const staleSyncPolicyPatterns = [
-  /改动落地后，必须\s*`?\/同步/,
+  /改动落地后，必须\s*`?\/(?:同步|sync)/i,
+  /本模块每次改动落地后，必须/,
   /每次改动落地后，必须/,
-  /模块改动后，跑\s*`?\/同步/,
+  /模块改动后，跑\s*`?\/(?:同步|sync)/i,
   /实施后同步基线/,
 ];
 
@@ -47,8 +48,20 @@ function requirePath(path) {
   if (!relExists(path)) errors.push(`missing ${path}`);
 }
 
+function requireAnyPath(canonical, legacyPaths = []) {
+  const candidates = [canonical, ...legacyPaths];
+  if (!candidates.some(relExists)) {
+    errors.push(`missing ${canonical}`);
+  }
+}
+
 function warnPath(path, message) {
   if (relExists(path)) warnings.push(message || `unexpected ${path}`);
+}
+
+function warnLegacyPath(legacyPath, canonicalPath) {
+  if (!relExists(legacyPath)) return;
+  warnings.push(`legacy Compass v2 entry ${legacyPath}: ${canonicalPath} is the canonical path; run compass-upgrade.mjs to replace old entries with compatibility pointers`);
 }
 
 function warnStaleSyncPolicy(path) {
@@ -64,6 +77,19 @@ function warnStaleSyncPolicy(path) {
   }
 }
 
+function warnMissingAgentWorkflowBlock() {
+  if (!relExists("AGENTS.md")) return;
+  let content = "";
+  try {
+    content = readFileSync(join(root, "AGENTS.md"), "utf8");
+  } catch {
+    return;
+  }
+  if (!content.includes("<!-- compass-agent-workflow:start -->") || !content.includes("<!-- compass-agent-workflow:end -->")) {
+    warnings.push("missing compass-agent-workflow block in AGENTS.md: doctor is read-only; run compass-upgrade.mjs to add the standard agent collaboration workflow while preserving project-specific rules");
+  }
+}
+
 const hasV2 = relExists("docs/compass");
 const hasLegacy = relExists("docs/能力基线");
 
@@ -73,22 +99,32 @@ if (hasV2) {
     name: "v2",
     indexPath: "docs/compass/index.md",
     workflowPath: "docs/compass/工作流.md",
+    workflowAliases: ["docs/compass/workflow.md"],
     baselineDir: "docs/compass/baselines",
     cutDir: "docs/compass/cuts",
     archiveDir: "docs/compass/cuts/archive",
     surveyDir: "docs/compass/surveys",
     auditDir: "docs/compass/audits",
+    baselineTemplate: "docs/compass/baselines/_模板.md",
+    baselineTemplateAliases: ["docs/compass/baselines/_template.md"],
+    cutTemplate: "docs/compass/cuts/_模板.md",
+    cutTemplateAliases: ["docs/compass/cuts/_template.md"],
   };
 } else if (hasLegacy) {
   layout = {
     name: "legacy",
     indexPath: "docs/能力基线/_index.md",
     workflowPath: "docs/engineering/能力基线工作流.md",
+    workflowAliases: [],
     baselineDir: "docs/能力基线",
     cutDir: "docs/superpowers/plans",
     archiveDir: "docs/superpowers/plans/archive",
     surveyDir: "docs/能力基线",
     auditDir: "docs/能力基线",
+    baselineTemplate: "docs/能力基线/_模板.md",
+    baselineTemplateAliases: [],
+    cutTemplate: "docs/superpowers/plans/_模板.md",
+    cutTemplateAliases: [],
   };
 } else {
   errors.push("missing Compass layout: expected docs/compass/ or docs/能力基线/");
@@ -97,15 +133,19 @@ if (hasV2) {
 if (layout) {
   [
     layout.indexPath,
-    layout.workflowPath,
     layout.baselineDir,
     layout.cutDir,
     layout.archiveDir,
     layout.surveyDir,
     layout.auditDir,
-    `${layout.baselineDir}/_模板.md`,
-    `${layout.cutDir}/_模板.md`,
   ].forEach(requirePath);
+  requireAnyPath(layout.workflowPath, layout.workflowAliases);
+  requireAnyPath(layout.baselineTemplate, layout.baselineTemplateAliases);
+  requireAnyPath(layout.cutTemplate, layout.cutTemplateAliases);
+
+  for (const alias of layout.workflowAliases) warnLegacyPath(alias, layout.workflowPath);
+  for (const alias of layout.baselineTemplateAliases) warnLegacyPath(alias, layout.baselineTemplate);
+  for (const alias of layout.cutTemplateAliases) warnLegacyPath(alias, layout.cutTemplate);
 
   const baselineDir = join(root, layout.baselineDir);
   if (existsSync(baselineDir)) {
@@ -133,12 +173,16 @@ if (layout) {
     "AGENTS.md",
     "CLAUDE.md",
     layout.workflowPath,
-    `${layout.baselineDir}/_模板.md`,
-    `${layout.cutDir}/_模板.md`,
+    ...layout.workflowAliases,
+    layout.baselineTemplate,
+    ...layout.baselineTemplateAliases,
+    layout.cutTemplate,
+    ...layout.cutTemplateAliases,
   ].forEach(warnStaleSyncPolicy);
 }
 
 if (!relExists("AGENTS.md")) warnings.push("missing AGENTS.md compass guidance");
+warnMissingAgentWorkflowBlock();
 warnPath(".claude/hooks/baseline-guard.mjs", "retired project-level baseline guard still exists");
 
 if (relExists(".claude/settings.json")) {
