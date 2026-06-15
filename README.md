@@ -97,7 +97,7 @@ node plugins/compass-workflow/skills/compass-workflow/scripts/init-compass.mjs -
 
 ### 罗盘自动调用流程
 
-初始化和升级会维护 `AGENTS.md` 里的 `compass-agent-workflow` 标准区块，正式名称是「罗盘自动调用流程」。它只负责通用协作流程：任务分级、罗盘命令边界、sync 判断标准、doctor / upgrade 边界和收尾汇报格式。
+初始化和升级会维护 `AGENTS.md` 里的 `compass-agent-workflow` 标准区块，正式名称是「罗盘自动调用流程」。它只负责通用协作流程：任务分级、罗盘命令边界、sync 判断标准、doctor / upgrade 边界，以及 `sync 状态 / 理由 / 后续动作` 的收尾汇报格式。
 
 项目事实规则仍由项目自己的 `AGENTS.md` 章节维护，例如项目命令、禁止事项、目录结构、业务术语、baseline 路径映射、环境和部署约定。罗盘升级只替换 marked block，不应该覆盖这些项目事实规则。
 
@@ -112,6 +112,16 @@ node scripts/compass/baseline-guard.mjs --strict
 ```
 
 旧版本曾支持通过 `init-compass --with-hooks` 安装项目级 `.claude/hooks/`。该方式已退役；旧项目若保留了 `.claude/hooks/baseline-guard.mjs` 和 `.claude/settings.json` 中对应 Stop hook，可删除它们以避免重复提醒。
+
+## 默认执行原则
+
+罗盘默认按下面五条工作，避免把简单事做复杂：
+
+- 先想清楚再动手：不确定先读基线、先探查或向用户确认，不靠猜。
+- 先定边界：每个切片都要写清楚做什么、不做什么、怎么验收。
+- 只改必要部分：只动和当前切片直接相关的文件，范围外问题登记为后续切片。
+- 优先简单方案：如果有更小、更直接且不损失清晰度的做法，先提出来再决定。
+- 优先最小相关验证：先跑和当前切片直接相关的检查；全量测试/构建只在用户要求、提交/发版前或改动影响全局契约时运行，重复全量验证需说明触发原因。
 
 ## 核心概念
 

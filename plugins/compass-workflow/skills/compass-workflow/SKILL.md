@@ -17,16 +17,14 @@ metadata:
 - **审计**：只读核对基线与代码是否一致。
 - **探查**：项目陌生或失控时，先做模块扫描。
 
+默认执行原则：先想清楚再动手；先定边界；只改必要部分；优先简单方案；优先最小相关验证。若不确定，先读基线、探查或向用户确认，不靠猜；范围外问题登记为后续切片；全量测试/构建只在用户要求、提交/发版前或影响全局契约时运行，重复全量验证需说明原因。
+
 ## 启动检查
 
 触发本 skill 后，先查看目标仓库是否已有罗盘文件：
 
-- `AGENTS.md`
-- `docs/compass/index.md`
-- `docs/compass/baselines/`
-- `docs/compass/cuts/`
-- `docs/能力基线/`（legacy）
-- `.claude/commands/{survey,baseline,cut,sync,audit}.md`
+- `AGENTS.md`、`docs/compass/index.md`、`docs/compass/baselines/`、`docs/compass/cuts/`
+- legacy：`docs/能力基线/`、`.claude/commands/{survey,baseline,cut,sync,audit}.md`
 
 同时扫描 `~/.claude/plans/`、`~/.codex/plans/`（全局）和项目内 `.claude/plans/`、`.codex/plans/`（项目级）中的外部方案：`node <skill-dir>/scripts/compass-scan-plans.mjs`。发现相关方案后提醒用户：不在罗盘管理中，可用 `compass-import-plan.mjs` 迁移。
 
@@ -159,7 +157,7 @@ node <skill-dir>/scripts/baseline-drift-check.mjs
 
 所有脚本位于本 SKILL.md 所在目录的 `scripts/` 子目录下。下文 `<skill-dir>` 均指此目录。
 
-`init-compass.mjs` / `compass-upgrade.mjs` 会维护 `AGENTS.md` 的 `compass-agent-workflow` 标准区块，名称是“罗盘自动调用流程”，只写任务分级、罗盘边界、sync 判断和收尾汇报；项目事实规则留在其他章节。
+`init-compass.mjs` / `compass-upgrade.mjs` 会维护 `AGENTS.md` 的 `compass-agent-workflow` 标准区块，名称是“罗盘自动调用流程”，只写任务分级、罗盘边界、sync 判断和 `sync 状态 / 后续动作` 收尾汇报；项目事实规则留在其他章节。
 - `init-compass.mjs`：初始化目标项目罗盘目录和模板。
 - `compass-index.mjs`：刷新 `docs/compass/index.md`。
 - `baseline-freshness.mjs`：检查单个模块基线是否过期。

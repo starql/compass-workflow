@@ -247,11 +247,30 @@ runCheck("Codex natural-language trigger docs state validation boundary", () => 
 runCheck("docs describe AGENTS agent workflow block", () => {
   const skill = readFileSync(join(repoRoot, "plugins/compass-workflow/skills/compass-workflow/SKILL.md"), "utf8");
   const readme = readFileSync(join(repoRoot, "README.md"), "utf8");
-  for (const phrase of ["compass-agent-workflow", "罗盘自动调用流程", "任务分级", "项目事实规则"]) {
+  for (const phrase of ["compass-agent-workflow", "罗盘自动调用流程", "任务分级", "项目事实规则", "sync 状态", "后续动作"]) {
     if (!readme.includes(phrase)) throw new Error(`README.md missing AGENTS workflow guidance: ${phrase}`);
     if (!skill.includes(phrase)) throw new Error(`SKILL.md missing AGENTS workflow guidance: ${phrase}`);
   }
   pass("docs describe AGENTS agent workflow block");
+});
+
+runCheck("Compass workflow documents default execution principles", () => {
+  const skill = readFileSync(join(repoRoot, "plugins/compass-workflow/skills/compass-workflow/SKILL.md"), "utf8");
+  const readme = readFileSync(join(repoRoot, "README.md"), "utf8");
+  const init = readFileSync(join(repoRoot, "plugins/compass-workflow/skills/compass-workflow/scripts/init-compass.mjs"), "utf8");
+  for (const [name, content] of [
+    ["SKILL.md", skill],
+    ["README.md", readme],
+    ["init-compass.mjs", init],
+  ]) {
+    for (const phrase of ["默认执行原则", "先想清楚再动手", "先定边界", "只改必要部分", "优先简单方案", "优先最小相关验证"]) {
+      if (!content.includes(phrase)) throw new Error(`${name} missing default execution principle: ${phrase}`);
+    }
+    if (content.includes("如果 200 行可以写成 50 行，重写它")) {
+      throw new Error(`${name} should not encourage broad rewrite-by-size rules`);
+    }
+  }
+  pass("Compass workflow documents default execution principles");
 });
 
 runCheck("sync policy docs keep routine work low-noise", () => {
@@ -411,8 +430,11 @@ runCheck("compass upgrade refreshes project guidance", () => {
     if (agents.includes("改动落地后，必须")) throw new Error("old sync rule was not replaced");
     if (!agents.includes("改变基线断言")) throw new Error("new sync policy missing from AGENTS.md");
     if (!agents.includes("<!-- compass-agent-workflow:start -->")) throw new Error("AGENTS.md missing agent workflow block after upgrade");
-    if (!agents.includes("罗盘自动调用流程") || !agents.includes("任务分级") || !agents.includes("是否需要 sync：是/否")) {
+    if (!agents.includes("罗盘自动调用流程") || !agents.includes("任务分级") || !agents.includes("sync 状态") || !agents.includes("后续动作") || !agents.includes("优先最小相关验证")) {
       throw new Error("agent workflow block should define task tiers and completion report format");
+    }
+    if (agents.includes("是否需要 sync：是/否")) {
+      throw new Error("agent workflow block should not use ambiguous old sync report format");
     }
     if (!agents.includes("项目事实规则保留")) throw new Error("upgrade should preserve project-specific AGENTS.md content");
     if (!claude.includes("@AGENTS.md")) throw new Error("CLAUDE.md should reference AGENTS.md after upgrade");
@@ -886,8 +908,11 @@ runCheck("init-compass smoke test creates no project hook", () => {
     if (!agents.includes("<!-- compass-agent-workflow:start -->")) {
       throw new Error("AGENTS.md should include compass-agent-workflow block");
     }
-    for (const phrase of ["罗盘自动调用流程", "任务分级", "先读基线", "先写切片", "是否需要 sync：是/否"]) {
+    for (const phrase of ["罗盘自动调用流程", "任务分级", "先读基线", "先写切片", "sync 状态", "后续动作", "优先最小相关验证"]) {
       if (!agents.includes(phrase)) throw new Error(`agent workflow block missing phrase: ${phrase}`);
+    }
+    if (agents.includes("是否需要 sync：是/否")) {
+      throw new Error("AGENTS.md should not include ambiguous old sync report format");
     }
     if (existsSync(join(root, ".claude/hooks/baseline-guard.mjs"))) {
       throw new Error("project-level hook should not be created");
