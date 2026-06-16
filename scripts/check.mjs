@@ -124,6 +124,66 @@ runCheck("Codex plugin manifest has required bundle paths", () => {
   pass("Codex plugin manifest has required bundle paths");
 });
 
+runCheck("plugin hook includes Compass update checker", () => {
+  const hooks = readJson("plugins/compass-workflow/hooks/hooks.json");
+  const commands = hooks.hooks?.Stop?.flatMap((entry) => entry.hooks || []).map((hook) => hook.command) || [];
+  if (!commands.includes('node "$CLAUDE_PLUGIN_ROOT/skills/compass-workflow/scripts/baseline-guard.mjs"')) {
+    throw new Error("Stop hook must keep bundled baseline-guard.mjs");
+  }
+  if (!commands.includes('node "$CLAUDE_PLUGIN_ROOT/skills/compass-workflow/scripts/compass-update-check.mjs"')) {
+    throw new Error("Stop hook must include bundled compass-update-check.mjs");
+  }
+  if (!existsSync(join(repoRoot, "plugins/compass-workflow/skills/compass-workflow/scripts/compass-update-check.mjs"))) {
+    throw new Error("bundled compass-update-check.mjs is missing");
+  }
+  pass("plugin hook includes Compass update checker");
+});
+
+runCheck("Compass update checker documents half-automatic boundary", () => {
+  const help = spawnSync(
+    process.execPath,
+    ["plugins/compass-workflow/skills/compass-workflow/scripts/compass-update-check.mjs", "--help"],
+    { cwd: repoRoot, encoding: "utf8" },
+  );
+  if (help.status !== 0) throw new Error(`help failed: ${help.stderr || help.stdout}`);
+  for (const phrase of ["half-automatic", "does not run compass-upgrade.mjs", "project guidance stays manual"]) {
+    if (!help.stdout.includes(phrase) && !help.stderr.includes(phrase)) {
+      throw new Error(`update checker help missing boundary phrase: ${phrase}`);
+    }
+  }
+  pass("Compass update checker documents half-automatic boundary");
+});
+
+runCheck("Compass update checker dry run is failure-open", () => {
+  const result = spawnSync(
+    process.execPath,
+    [
+      "plugins/compass-workflow/skills/compass-workflow/scripts/compass-update-check.mjs",
+      "--force",
+      "--dry-run",
+      "--cache-ttl-hours",
+      "0",
+    ],
+    {
+      cwd: repoRoot,
+      input: JSON.stringify({ cwd: repoRoot }),
+      encoding: "utf8",
+      env: {
+        ...process.env,
+        PATH: "/usr/bin:/bin",
+      },
+    },
+  );
+  if (result.status !== 0) throw new Error(`dry run should exit 0: ${result.stderr || result.stdout}`);
+  if (!result.stdout.includes("dry-run")) {
+    throw new Error(`dry run should describe intended update commands: ${result.stdout.trim()}`);
+  }
+  if (result.stdout.includes("compass-upgrade.mjs --root")) {
+    throw new Error("dry run should not print project-refresh reminder unless an update command succeeds");
+  }
+  pass("Compass update checker dry run is failure-open");
+});
+
 runCheck("plugin hook calls bundled baseline guard", () => {
   const hooks = readJson("plugins/compass-workflow/hooks/hooks.json");
   const command = hooks.hooks?.Stop?.[0]?.hooks?.[0]?.command;
@@ -283,6 +343,24 @@ runCheck("semantic Compass entries guide active cuts and post-upgrade reloads", 
     if (!skill.includes(phrase)) throw new Error(`SKILL.md missing skill fallback wording guidance: ${phrase}`);
   }
   pass("semantic Compass entries guide active cuts and post-upgrade reloads");
+});
+
+runCheck("Compass auto update docs keep project refresh manual", () => {
+  const skill = readFileSync(join(repoRoot, "plugins/compass-workflow/skills/compass-workflow/SKILL.md"), "utf8");
+  const readme = readFileSync(join(repoRoot, "README.md"), "utf8");
+  const init = readFileSync(join(repoRoot, "plugins/compass-workflow/skills/compass-workflow/scripts/init-compass.mjs"), "utf8");
+  for (const [name, content] of [
+    ["README.md", readme],
+    ["SKILL.md", skill],
+    ["init-compass.mjs", init],
+  ]) {
+    for (const phrase of ["自动更新 Compass 插件", "不会自动改写项目规则", "compass-upgrade.mjs --root"]) {
+      if (!content.includes(phrase)) {
+        throw new Error(`${name} missing Compass auto update boundary: ${phrase}`);
+      }
+    }
+  }
+  pass("Compass auto update docs keep project refresh manual");
 });
 
 runCheck("docs describe AGENTS agent workflow block", () => {

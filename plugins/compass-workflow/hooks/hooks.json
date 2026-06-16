@@ -8,6 +8,12 @@
             "command": "node \"$CLAUDE_PLUGIN_ROOT/skills/compass-workflow/scripts/baseline-guard.mjs\"",
             "timeout": 10,
             "statusMessage": "检查罗盘能力基线漂移"
+          },
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PLUGIN_ROOT/skills/compass-workflow/scripts/compass-update-check.mjs\"",
+            "timeout": 15,
+            "statusMessage": "检查罗盘插件更新"
           }
         ]
       }

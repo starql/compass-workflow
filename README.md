@@ -120,6 +120,8 @@ node plugins/compass-workflow/skills/compass-workflow/scripts/init-compass.mjs -
 
 `compass-workflow` 插件自带 Stop 事件 hook：`plugins/compass-workflow/hooks/hooks.json` 会调用插件内的 `baseline-guard.mjs`，在对话收尾时检查“源码改了但能力基线没同步”的风险。
 
+插件还会通过 hook 做自动更新 Compass 插件的失败开放检查。这个检查只处理插件包本身，**不会自动改写项目规则**；需要刷新项目 `AGENTS.md`、模板和 workflow 时，仍要手动运行 `compass-upgrade.mjs --root <project>` 或用自然语言说“罗盘升级这个项目”。
+
 平时 Stop hook 只做轻提醒，并对同一工作区同一批模块降频；它提醒的是“可能有漂移”，不是要求每个小改都立刻回写。提交/发版前强检查可以手动运行：
 
 ```bash

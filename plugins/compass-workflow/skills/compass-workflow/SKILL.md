@@ -169,6 +169,8 @@ node <skill-dir>/scripts/baseline-drift-check.mjs
 
 升级罗盘后建议新开会话；若旧会话仍显示旧版本、旧规则或旧缓存路径，再重启 Codex。若技能加载路径失效但有其他可用罗盘技能，不要暴露内部缓存路径；对用户说“已使用本地可用的罗盘能力继续处理，如需确认版本可执行罗盘升级或 doctor”。
 
+自动更新 Compass 插件只更新插件包本身，不会自动改写项目规则；刷新项目 `AGENTS.md`、模板和 workflow 仍需运行 `compass-upgrade.mjs --root <project>` 或自然语言触发“罗盘升级这个项目”。
+
 自然语言触发：用户说”检查基线质量 / 用罗盘 lint 一下基线 / 看看基线是否可审计”时跑 `compass-baseline-lint.mjs`；说”检查罗盘健康度”时跑 `compass-doctor.mjs`；说”哪些基线过期 / 哪些基线还能信”时跑 `baseline-drift-check.mjs`；说”提交/发版前强检查基线同步”时跑 `baseline-guard.mjs --strict`；说”有没有其他方案 / 扫描外部方案 / 有没有之前写的 plan”时跑 `compass-scan-plans.mjs`；说”升级罗盘/更新项目规则”时跑 `compass-upgrade.mjs`；说”导出/拉取 Codex 对话并分析罗盘使用”时跑 `codex-thread-export.mjs --analyze-compass`。这层依赖 skill / agent prompt 遵守，没有独立确定性 router。
 
 ## Hook

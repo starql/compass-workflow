@@ -253,6 +253,8 @@ const workflowDoc = `# 能力基线工作流
 
 升级罗盘后建议新开会话；如果旧会话仍显示旧版本、旧规则或旧缓存路径，再重启 Codex。
 
+自动更新 Compass 插件只更新插件包本身，不会自动改写项目规则；刷新项目 \`AGENTS.md\`、模板和 workflow 仍需运行 \`compass-upgrade.mjs --root <project>\` 或自然语言触发“罗盘升级这个项目”。
+
 ## 推荐目录
 
 ${legacyLayout ? `- 基线：\`docs/能力基线/\`
