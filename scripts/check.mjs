@@ -765,6 +765,55 @@ runCheck("compass doctor warns when project rules skeleton is missing", () => {
   pass("compass doctor warns when project rules skeleton is missing");
 });
 
+runCheck("compass upgrade completes partial project rules skeleton", () => {
+  const root = mkdtempSync(join(tmpdir(), "compass-check-upgrade-partial-project-rules-"));
+  try {
+    execFileSync(
+      "node",
+      ["plugins/compass-workflow/skills/compass-workflow/scripts/init-compass.mjs", "--root", root],
+      { cwd: repoRoot, stdio: "pipe" },
+    );
+    const agents = readFileSync(join(root, "AGENTS.md"), "utf8");
+    writeFileSync(
+      join(root, "AGENTS.md"),
+      agents.replace(
+        /\n\n## 项目规则[\s\S]*?(?=\n\n<!-- compass-workflow:start -->|\n\n<!-- compass-agent-workflow:start -->|$)/,
+        "\n\n## 项目规则\n\n- 手工规则保留。\n",
+      ),
+    );
+    const before = spawnSync(
+      "node",
+      ["plugins/compass-workflow/skills/compass-workflow/scripts/compass-doctor.mjs", "--root", root],
+      { cwd: repoRoot, encoding: "utf8" },
+    );
+    if (!before.stdout.includes("missing project rules skeleton")) {
+      throw new Error(`doctor should warn before upgrade: ${before.stdout.trim()}`);
+    }
+    const upgrade = spawnSync(
+      "node",
+      ["plugins/compass-workflow/skills/compass-workflow/scripts/compass-upgrade.mjs", "--root", root, "--skip-plugin-update"],
+      { cwd: repoRoot, encoding: "utf8" },
+    );
+    if (upgrade.status !== 0) throw new Error(`upgrade failed: ${upgrade.stderr || upgrade.stdout}`);
+    const after = spawnSync(
+      "node",
+      ["plugins/compass-workflow/skills/compass-workflow/scripts/compass-doctor.mjs", "--root", root],
+      { cwd: repoRoot, encoding: "utf8" },
+    );
+    if (after.stdout.includes("missing project rules skeleton")) {
+      throw new Error(`upgrade should complete project rules skeleton: ${after.stdout.trim()}`);
+    }
+    const next = readFileSync(join(root, "AGENTS.md"), "utf8");
+    if (!next.includes("- 手工规则保留。")) throw new Error("upgrade should preserve existing project rules");
+    for (const phrase of ["### 项目概览", "### 常用命令", "### 验证策略", "### 外部服务与密钥", "### 模块与基线映射", "### 业务术语", "### 禁止事项", "### 提交与工作区"]) {
+      if (!next.includes(phrase)) throw new Error(`upgrade should append missing project rules heading: ${phrase}`);
+    }
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+  pass("compass upgrade completes partial project rules skeleton");
+});
+
 runCheck("compass project-rules fills inferred project facts", () => {
   const root = mkdtempSync(join(tmpdir(), "compass-check-project-rules-"));
   try {

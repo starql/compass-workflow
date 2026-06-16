@@ -405,6 +405,17 @@ const projectRulesSkeleton = `## 项目规则
 - 生成物：
 - 不应提交的文件：`;
 
+const projectRuleHeadings = [
+  "### 项目概览",
+  "### 常用命令",
+  "### 验证策略",
+  "### 外部服务与密钥",
+  "### 模块与基线映射",
+  "### 业务术语",
+  "### 禁止事项",
+  "### 提交与工作区",
+];
+
 function upsertMarkedSection(content, section, start, end, insertBefore = null) {
   if (content.includes(start) && content.includes(end)) {
     return content.replace(new RegExp(`${start}[\\s\\S]*?${end}`), section);
@@ -417,8 +428,29 @@ function upsertMarkedSection(content, section, start, end, insertBefore = null) 
 }
 
 function ensureProjectRulesSkeleton(content) {
-  if (content.includes("\n## 项目规则") || content.startsWith("## 项目规则")) return content;
-  return `${content.replace(/\s*$/, "")}\n\n${projectRulesSkeleton}\n`;
+  if (!content.includes("\n## 项目规则") && !content.startsWith("## 项目规则")) {
+    return `${content.replace(/\s*$/, "")}\n\n${projectRulesSkeleton}\n`;
+  }
+  const missingBlocks = projectRuleHeadings
+    .filter((heading) => !content.includes(heading))
+    .map(projectRuleSectionBlock)
+    .filter(Boolean);
+  if (missingBlocks.length === 0) return content;
+  const match = content.match(/(^|\n)## 项目规则\s*\n/);
+  if (!match) return content;
+  const sectionStart = (match.index || 0) + match[0].length;
+  const rest = content.slice(sectionStart);
+  const nextTopLevel = rest.search(/\n## (?!#)/);
+  const insertAt = nextTopLevel === -1 ? content.length : sectionStart + nextTopLevel;
+  const prefix = content.slice(0, insertAt).replace(/\s*$/, "");
+  const suffix = content.slice(insertAt);
+  return `${prefix}\n\n${missingBlocks.join("\n\n")}${suffix}`;
+}
+
+function projectRuleSectionBlock(heading) {
+  const escaped = heading.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const match = projectRulesSkeleton.match(new RegExp(`(^|\\n)${escaped}[\\s\\S]*?(?=\\n### |$)`));
+  return match ? match[0].trim() : "";
 }
 
 function upsertAgents() {
