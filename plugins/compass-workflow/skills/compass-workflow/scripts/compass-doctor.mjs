@@ -90,6 +90,30 @@ function warnMissingAgentWorkflowBlock() {
   }
 }
 
+function warnMissingProjectRulesSkeleton() {
+  if (!relExists("AGENTS.md")) return;
+  let content = "";
+  try {
+    content = readFileSync(join(root, "AGENTS.md"), "utf8");
+  } catch {
+    return;
+  }
+  const required = [
+    "## 项目规则",
+    "### 项目概览",
+    "### 常用命令",
+    "### 验证策略",
+    "### 外部服务与密钥",
+    "### 模块与基线映射",
+    "### 业务术语",
+    "### 禁止事项",
+    "### 提交与工作区",
+  ];
+  if (!required.every((phrase) => content.includes(phrase))) {
+    warnings.push("missing project rules skeleton in AGENTS.md: doctor is read-only; run compass-upgrade.mjs to add a fill-in project facts section without overwriting existing project-specific rules");
+  }
+}
+
 const hasV2 = relExists("docs/compass");
 const hasLegacy = relExists("docs/能力基线");
 
@@ -183,6 +207,7 @@ if (layout) {
 
 if (!relExists("AGENTS.md")) warnings.push("missing AGENTS.md compass guidance");
 warnMissingAgentWorkflowBlock();
+warnMissingProjectRulesSkeleton();
 warnPath(".claude/hooks/baseline-guard.mjs", "retired project-level baseline guard still exists");
 
 if (relExists(".claude/settings.json")) {

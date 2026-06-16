@@ -363,6 +363,52 @@ runCheck("Compass auto update docs keep project refresh manual", () => {
   pass("Compass auto update docs keep project refresh manual");
 });
 
+runCheck("Compass workflow documents release preflight and commit boundary", () => {
+  const skill = readFileSync(join(repoRoot, "plugins/compass-workflow/skills/compass-workflow/SKILL.md"), "utf8");
+  const readme = readFileSync(join(repoRoot, "README.md"), "utf8");
+  const init = readFileSync(join(repoRoot, "plugins/compass-workflow/skills/compass-workflow/scripts/init-compass.mjs"), "utf8");
+  for (const [name, content] of [
+    ["README.md", readme],
+    ["SKILL.md", skill],
+    ["init-compass.mjs", init],
+  ]) {
+    for (const phrase of ["外部服务", "非敏感形状校验", "配置存在", "实际连通", "多主题", "提交边界", "工作区干净"]) {
+      if (!content.includes(phrase)) throw new Error(`${name} missing release preflight or commit boundary guidance: ${phrase}`);
+    }
+  }
+  pass("Compass workflow documents release preflight and commit boundary");
+});
+
+runCheck("Compass workflow documents project rules skeleton", () => {
+  const skill = readFileSync(join(repoRoot, "plugins/compass-workflow/skills/compass-workflow/SKILL.md"), "utf8");
+  const readme = readFileSync(join(repoRoot, "README.md"), "utf8");
+  const init = readFileSync(join(repoRoot, "plugins/compass-workflow/skills/compass-workflow/scripts/init-compass.mjs"), "utf8");
+  for (const [name, content] of [
+    ["README.md", readme],
+    ["SKILL.md", skill],
+    ["init-compass.mjs", init],
+  ]) {
+    for (const phrase of ["项目规则", "项目概览", "常用命令", "验证策略", "外部服务与密钥", "模块与基线映射", "业务术语", "禁止事项", "提交与工作区"]) {
+      if (!content.includes(phrase)) throw new Error(`${name} missing project rules skeleton guidance: ${phrase}`);
+    }
+  }
+  pass("Compass workflow documents project rules skeleton");
+});
+
+runCheck("Compass workflow documents project rules fill command", () => {
+  const skill = readFileSync(join(repoRoot, "plugins/compass-workflow/skills/compass-workflow/SKILL.md"), "utf8");
+  const readme = readFileSync(join(repoRoot, "README.md"), "utf8");
+  for (const [name, content] of [
+    ["README.md", readme],
+    ["SKILL.md", skill],
+  ]) {
+    for (const phrase of ["罗盘补项目规则", "compass-project-rules.mjs", "已验证", "推断", "待确认", "不覆盖已有项目规则"]) {
+      if (!content.includes(phrase)) throw new Error(`${name} missing project rules fill guidance: ${phrase}`);
+    }
+  }
+  pass("Compass workflow documents project rules fill command");
+});
+
 runCheck("docs describe AGENTS agent workflow block", () => {
   const skill = readFileSync(join(repoRoot, "plugins/compass-workflow/skills/compass-workflow/SKILL.md"), "utf8");
   const readme = readFileSync(join(repoRoot, "README.md"), "utf8");
@@ -559,6 +605,9 @@ runCheck("compass upgrade refreshes project guidance", () => {
       throw new Error("agent workflow block should not use ambiguous old sync report format");
     }
     if (!agents.includes("项目事实规则保留")) throw new Error("upgrade should preserve project-specific AGENTS.md content");
+    for (const phrase of ["## 项目规则", "### 项目概览", "### 常用命令", "### 验证策略", "### 外部服务与密钥", "### 模块与基线映射", "### 业务术语", "### 禁止事项", "### 提交与工作区"]) {
+      if (!agents.includes(phrase)) throw new Error(`upgrade should add project rules skeleton when missing: ${phrase}`);
+    }
     if (!claude.includes("@AGENTS.md")) throw new Error("CLAUDE.md should reference AGENTS.md after upgrade");
   } finally {
     rmSync(root, { recursive: true, force: true });
@@ -686,6 +735,92 @@ runCheck("compass doctor warns when AGENTS agent workflow block is missing", () 
     rmSync(root, { recursive: true, force: true });
   }
   pass("compass doctor warns when AGENTS agent workflow block is missing");
+});
+
+runCheck("compass doctor warns when project rules skeleton is missing", () => {
+  const root = mkdtempSync(join(tmpdir(), "compass-check-doctor-project-rules-"));
+  try {
+    execFileSync(
+      "node",
+      ["plugins/compass-workflow/skills/compass-workflow/scripts/init-compass.mjs", "--root", root],
+      { cwd: repoRoot, stdio: "pipe" },
+    );
+    const agents = readFileSync(join(root, "AGENTS.md"), "utf8");
+    writeFileSync(
+      join(root, "AGENTS.md"),
+      agents.replace(/\n\n## 项目规则[\s\S]*?(?=\n\n<!-- compass-workflow:start -->|\n\n<!-- compass-agent-workflow:start -->|$)/, ""),
+    );
+    const result = spawnSync(
+      "node",
+      ["plugins/compass-workflow/skills/compass-workflow/scripts/compass-doctor.mjs", "--root", root],
+      { cwd: repoRoot, encoding: "utf8" },
+    );
+    if (result.status !== 0) throw new Error(`doctor should warn, not fail: ${result.stdout}`);
+    if (!result.stdout.includes("missing project rules skeleton")) {
+      throw new Error(`doctor should warn about missing project rules skeleton: ${result.stdout.trim()}`);
+    }
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+  pass("compass doctor warns when project rules skeleton is missing");
+});
+
+runCheck("compass project-rules fills inferred project facts", () => {
+  const root = mkdtempSync(join(tmpdir(), "compass-check-project-rules-"));
+  try {
+    execFileSync(
+      "node",
+      ["plugins/compass-workflow/skills/compass-workflow/scripts/init-compass.mjs", "--root", root],
+      { cwd: repoRoot, stdio: "pipe" },
+    );
+    writeFileSync(
+      join(root, "package.json"),
+      JSON.stringify(
+        {
+          scripts: {
+            dev: "vite --host 0.0.0.0",
+            test: "vitest run",
+            build: "vue-tsc -b && vite build",
+            "deploy:test": "node scripts/deploy-cos.mjs --mode test",
+          },
+          dependencies: { vue: "^3.5.0" },
+          devDependencies: { vitest: "^3.0.0", vite: "^8.0.0" },
+        },
+        null,
+        2,
+      ),
+    );
+    writeFileSync(join(root, "pnpm-lock.yaml"), "lockfileVersion: '9.0'\n");
+    writeFileSync(join(root, "README.md"), "# ai-upload\n\n## COS 发布\n\n使用 pnpm deploy:test 发布。\n");
+    writeFileSync(
+      join(root, "docs/compass/baselines/quality-build.md"),
+      "# quality-build\n\n<!-- baseline-id: quality-build -->\n<!-- baseline-paths: package.json, scripts/deploy-cos.mjs -->\n<!-- verified-at: 2026-06-16 -->\n<!-- code-anchor: none -->\n",
+    );
+    const agentsBefore = readFileSync(join(root, "AGENTS.md"), "utf8");
+    writeFileSync(join(root, "AGENTS.md"), agentsBefore.replace("### 禁止事项\n- 不要：", "### 禁止事项\n- 不要：提交真实密钥"));
+    const result = spawnSync(
+      "node",
+      ["plugins/compass-workflow/skills/compass-workflow/scripts/compass-project-rules.mjs", "--root", root],
+      { cwd: repoRoot, encoding: "utf8" },
+    );
+    if (result.status !== 0) throw new Error(`project-rules failed: ${result.stderr || result.stdout}`);
+    const agents = readFileSync(join(root, "AGENTS.md"), "utf8");
+    for (const phrase of [
+      "<!-- compass-project-rules:auto:start -->",
+      "[已验证] `pnpm test`",
+      "[已验证] `pnpm build`",
+      "[已验证] `pnpm deploy:test`",
+      "[推断] focused 测试可用",
+      "[已验证] `quality-build`",
+      "[待确认]",
+      "提交真实密钥",
+    ]) {
+      if (!agents.includes(phrase)) throw new Error(`project rules output missing: ${phrase}`);
+    }
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+  pass("compass project-rules fills inferred project facts");
 });
 
 runCheck("compass doctor warns about stale sync policy", () => {
@@ -1032,6 +1167,9 @@ runCheck("init-compass smoke test creates no project hook", () => {
     }
     for (const phrase of ["罗盘自动调用流程", "罗盘接入", "罗盘开工", "罗盘收工", "对话分析", "任务分级", "先读基线", "先写切片", "sync 状态", "后续动作", "优先最小相关验证"]) {
       if (!agents.includes(phrase)) throw new Error(`agent workflow block missing phrase: ${phrase}`);
+    }
+    for (const phrase of ["## 项目规则", "### 项目概览", "### 常用命令", "### 验证策略", "### 外部服务与密钥", "### 模块与基线映射", "### 业务术语", "### 禁止事项", "### 提交与工作区"]) {
+      if (!agents.includes(phrase)) throw new Error(`AGENTS.md missing project rules skeleton phrase: ${phrase}`);
     }
     if (agents.includes("是否需要 sync：是/否")) {
       throw new Error("AGENTS.md should not include ambiguous old sync report format");

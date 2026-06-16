@@ -101,6 +101,21 @@ node plugins/compass-workflow/skills/compass-workflow/scripts/init-compass.mjs -
 
 项目事实规则仍由项目自己的 `AGENTS.md` 章节维护，例如项目命令、禁止事项、目录结构、业务术语、baseline 路径映射、环境和部署约定。罗盘升级只替换 marked block，不应该覆盖这些项目事实规则。
 
+如果 `AGENTS.md` 缺少项目事实章节，初始化和升级会追加一个 `## 项目规则` 通用骨架，但不会替你编写项目事实，也不会覆盖已有 `## 项目规则`。
+
+需要填入具体规则时，可以说“罗盘补项目规则”。罗盘会运行 `compass-project-rules.mjs`，根据 `package.json`、README、罗盘首页和 baselines 生成候选项目事实，并标注 `已验证`、`推断`、`待确认`；它只更新自动候选区块，不覆盖已有项目规则。
+
+通用骨架包含：
+
+- 项目概览
+- 常用命令
+- 验证策略
+- 外部服务与密钥
+- 模块与基线映射
+- 业务术语
+- 禁止事项
+- 提交与工作区
+
 ### 语义化入口
 
 用户日常只需要记 3 个主入口；对话分析是独立工具，不并入日常收尾：
@@ -139,6 +154,8 @@ node scripts/compass/baseline-guard.mjs --strict
 - 只改必要部分：只动和当前切片直接相关的文件，范围外问题登记为后续切片。
 - 优先简单方案：如果有更小、更直接且不损失清晰度的做法，先提出来再决定。
 - 优先最小相关验证：先跑和当前切片直接相关的检查；全量测试/构建只在用户要求、提交/发版前或改动影响全局契约时运行，重复全量验证需说明触发原因。
+- 外部服务发布前要做非敏感形状校验：COS/OSS/S3、支付、短信、登录等场景不能只看配置存在；应检查 key/token 的前缀、长度、占位符和引号等形状，不打印密钥，并说明是仅本地预检还是已经实际连通/实际发布。
+- 工作区干净不等于提交边界干净：commit 前如果存在多主题未提交改动，先按文件和主题列出将提交内容；包含非本轮任务内容时，先确认一起提交还是拆分提交。
 
 ## 核心概念
 
@@ -362,6 +379,7 @@ AI 跑 `node scripts/compass/baseline-drift-check.mjs`，告诉你哪些 fresh�
 | `compass-new-baseline.mjs` | 创建基线草稿 | 建新模块基线时，自动补元数据占位 | `给 <模块> 建立能力基线` |
 | `compass-new-cut.mjs` | 创建切片草稿 | 写新切片时，避免手写模板漏元数据 | `给 <模块> 写一个切片，主题是 <主题>` |
 | `compass-survey-stats.mjs` | 探查统计 | `/探查` 前收集文件数、行数、churn、测试和巨石文件 | `用罗盘探查这个项目` |
+| `compass-project-rules.mjs` | 补项目规则候选事实 | 初始化/升级后，基于本地文件填充 `AGENTS.md` 的项目规则候选区块 | `罗盘补项目规则` |
 | `compass-migrate-legacy.mjs` | 旧布局迁移 | 从 `docs/能力基线` / `docs/superpowers/plans` 迁到 `docs/compass` | `把旧罗盘布局迁移到 v2` |
 | `compass-upgrade.mjs` | 执行项目规则升级 | 会改目标项目 `AGENTS.md`、`CLAUDE.md`、模板和 workflow；若发现 `workflow.md` / `_template.md` 等 legacy v2 旧入口，会改成指向 `工作流.md` / `_模板.md` 的兼容入口；最后调用 doctor 只读复核 | `升级这个项目的罗盘规则` |
 | `codex-thread-export.mjs --analyze-compass` | 导出并分析 Codex 对话 | 只读读取本机 Codex 对话；只写导出目录；用于复盘罗盘噪音和改进点 | `导出这些 Codex 会话并分析罗盘使用情况` |

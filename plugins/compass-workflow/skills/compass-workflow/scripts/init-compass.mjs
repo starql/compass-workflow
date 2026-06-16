@@ -241,6 +241,8 @@ const workflowDoc = `# 能力基线工作流
 - 只改必要部分：只动和当前切片直接相关的文件，范围外问题登记为后续切片。
 - 优先简单方案：如果有更小、更直接且不损失清晰度的做法，先提出来再决定。
 - 优先最小相关验证：先跑和当前切片直接相关的检查；全量测试/构建只在用户要求、提交/发版前或改动影响全局契约时运行，重复全量验证需说明触发原因。
+- 外部服务发布前要做非敏感形状校验：COS/OSS/S3、支付、短信、登录等场景不能只看配置存在；检查 key/token 的前缀、长度、占位符和引号等形状，不打印密钥，并说明是仅本地预检还是已经实际连通/实际发布。
+- 工作区干净不等于提交边界干净：commit 前如果存在多主题未提交改动，先按文件和主题列出将提交内容；包含非本轮任务内容时，先确认一起提交还是拆分提交。
 
 ## 语义化入口
 
@@ -314,6 +316,8 @@ const agentWorkflowSection = `<!-- compass-agent-workflow:start -->
 - 优先最小相关验证：先跑和当前切片直接相关的检查；全量测试/构建只在用户要求、提交/发版前或改动影响全局契约时运行，重复全量验证需说明触发原因。
 - 罗盘开工发现多个 active cut 时，不要只让用户重新指定任务；按最近更新、状态和当前目标给出一个推荐继续项，并说明可改选其他任务。
 - 罗盘升级后建议新开会话；如果旧会话仍显示旧版本、旧规则或旧缓存路径，再重启 Codex。
+- 外部服务发布前要做非敏感形状校验：不能只看配置存在；检查 key/token 的前缀、长度、占位符和引号等形状，不打印密钥，并说明是仅本地预检还是已经实际连通/实际发布。
+- 工作区干净不等于提交边界干净：commit 前如果存在多主题未提交改动，先按文件和主题列出将提交内容；包含非本轮任务内容时，先确认一起提交还是拆分提交。
 
 ### 罗盘边界
 
@@ -355,6 +359,52 @@ const agentsSection = `<!-- compass-workflow:start -->
 Codex 可通过自然语言触发本插件；Claude Code 可通过插件 skill 使用同一套方法。项目规则以本 \`AGENTS.md\` 为准。
 <!-- compass-workflow:end -->`;
 
+const projectRulesSkeleton = `## 项目规则
+
+> 本区块记录项目事实；罗盘升级不会覆盖。请只写本项目可验证的信息，不写通用协作流程。
+
+### 项目概览
+- 项目用途：
+- 主要技术栈：
+- 主要入口：
+
+### 常用命令
+- 安装：
+- 开发：
+- focused 测试：
+- 全量测试：
+- 构建：
+- 发布/部署：
+
+### 验证策略
+- 小改：
+- 复杂模块改动：
+- 提交前：
+- 发版前：
+- 可复用最近验证结果的情况：
+
+### 外部服务与密钥
+- 涉及服务：
+- 配置文件：
+- 非敏感形状校验：
+- 禁止打印：
+
+### 模块与基线映射
+- 模块 A：
+- 模块 B：
+
+### 业务术语
+- 术语 A：
+- 术语 B：
+
+### 禁止事项
+- 不要：
+
+### 提交与工作区
+- 多主题改动：
+- 生成物：
+- 不应提交的文件：`;
+
 function upsertMarkedSection(content, section, start, end, insertBefore = null) {
   if (content.includes(start) && content.includes(end)) {
     return content.replace(new RegExp(`${start}[\\s\\S]*?${end}`), section);
@@ -366,6 +416,11 @@ function upsertMarkedSection(content, section, start, end, insertBefore = null) 
   return `${content.replace(/\s*$/, "")}\n\n${section}\n`;
 }
 
+function ensureProjectRulesSkeleton(content) {
+  if (content.includes("\n## 项目规则") || content.startsWith("## 项目规则")) return content;
+  return `${content.replace(/\s*$/, "")}\n\n${projectRulesSkeleton}\n`;
+}
+
 function upsertAgents() {
   const path = join(cwd, "AGENTS.md");
   const workflowStart = "<!-- compass-workflow:start -->";
@@ -373,12 +428,13 @@ function upsertAgents() {
   const agentStart = "<!-- compass-agent-workflow:start -->";
   const agentEnd = "<!-- compass-agent-workflow:end -->";
   if (!existsSync(path)) {
-    writeFileSync(path, `# AGENTS.md\n\n${agentWorkflowSection}\n\n${agentsSection}\n`);
+    writeFileSync(path, `# AGENTS.md\n\n${agentWorkflowSection}\n\n${agentsSection}\n\n${projectRulesSkeleton}\n`);
     return "created";
   }
   const current = readFileSync(path, "utf8");
   let next = upsertMarkedSection(current, agentWorkflowSection, agentStart, agentEnd, workflowStart);
   next = upsertMarkedSection(next, agentsSection, workflowStart, workflowEnd);
+  next = ensureProjectRulesSkeleton(next);
   if (next !== current) writeFileSync(path, next);
   if (current.includes(workflowStart) || current.includes(agentStart)) return "updated";
   return "appended";

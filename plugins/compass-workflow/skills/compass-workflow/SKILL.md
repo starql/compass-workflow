@@ -19,6 +19,10 @@ metadata:
 
 默认执行原则：先想清楚再动手；先定边界；只改必要部分；优先简单方案；优先最小相关验证。若不确定，先读基线、探查或向用户确认，不靠猜；范围外问题登记为后续切片；全量测试/构建只在用户要求、提交/发版前或影响全局契约时运行，重复全量验证需说明原因。
 
+外部服务发布前要做非敏感形状校验：COS/OSS/S3、支付、短信、登录等场景不能只看配置存在；应检查 key/token 的前缀、长度、占位符和引号等形状，不打印密钥，并说明是仅本地预检还是已经实际连通/实际发布。
+
+工作区干净不等于提交边界干净：commit 前如果存在多主题未提交改动，先按文件和主题列出将提交内容；包含非本轮任务内容时，先确认一起提交还是拆分提交。
+
 语义化入口：用户说“罗盘接入”时处理初始化、升级、doctor 体检；说“罗盘开工”时先读基线，条件执行探查、建基线或切片，若发现 active cut 先给推荐继续项；说“罗盘收工”时先看 diff，改变基线断言才同步，小改可跳过；说“对话分析”时独立运行 Codex 会话导出和罗盘使用分析。保留旧自然语言触发，不要求用户改说法。
 
 ## 启动检查
@@ -162,7 +166,8 @@ node <skill-dir>/scripts/baseline-drift-check.mjs
 所有脚本位于本 SKILL.md 所在目录的 `scripts/` 子目录下。下文 `<skill-dir>` 均指此目录。
 
 `init-compass.mjs` / `compass-upgrade.mjs` 会维护 `AGENTS.md` 的 `compass-agent-workflow` 标准区块，名称是“罗盘自动调用流程”，只写语义入口、任务分级、罗盘边界、sync 判断和 `sync 状态 / 后续动作` 收尾汇报；项目事实规则留在其他章节。
-- 接入/升级：`init-compass.mjs`、`compass-upgrade.mjs`、`compass-doctor.mjs`；处理 legacy v2 兼容入口。
+若缺少 `## 项目规则`，初始化和升级会追加通用骨架且不覆盖已有项目规则；骨架含项目概览、常用命令、验证策略、外部服务与密钥、模块与基线映射、业务术语、禁止事项、提交与工作区；用户说“罗盘补项目规则”时运行 `compass-project-rules.mjs`，根据 `package.json`、README、罗盘首页和 baselines 生成标注 `已验证`、`推断`、`待确认` 的候选事实，只更新自动候选区块。
+- 接入/升级：`init-compass.mjs`、`compass-upgrade.mjs`、`compass-doctor.mjs`、`compass-project-rules.mjs`；处理 legacy v2 兼容入口和项目事实候选补全。
 - 开工：`compass-survey-stats.mjs`、`compass-new-baseline.mjs`、`compass-new-cut.mjs`、`compass-scan-plans.mjs`、`compass-import-plan.mjs`。
 - 收工：`baseline-freshness.mjs`、`baseline-drift-check.mjs`、`baseline-guard.mjs --strict`、`compass-baseline-lint.mjs`、`compass-index.mjs --write`。
 - 迁移/分析：`compass-migrate-legacy.mjs`、`codex-thread-export.mjs --analyze-compass`。后者只读读取 Codex thread，写入导出目录，属于独立对话分析入口。
@@ -171,7 +176,7 @@ node <skill-dir>/scripts/baseline-drift-check.mjs
 
 自动更新 Compass 插件只更新插件包本身，不会自动改写项目规则；刷新项目 `AGENTS.md`、模板和 workflow 仍需运行 `compass-upgrade.mjs --root <project>` 或自然语言触发“罗盘升级这个项目”。
 
-自然语言触发：用户说”检查基线质量 / 用罗盘 lint 一下基线 / 看看基线是否可审计”时跑 `compass-baseline-lint.mjs`；说”检查罗盘健康度”时跑 `compass-doctor.mjs`；说”哪些基线过期 / 哪些基线还能信”时跑 `baseline-drift-check.mjs`；说”提交/发版前强检查基线同步”时跑 `baseline-guard.mjs --strict`；说”有没有其他方案 / 扫描外部方案 / 有没有之前写的 plan”时跑 `compass-scan-plans.mjs`；说”升级罗盘/更新项目规则”时跑 `compass-upgrade.mjs`；说”导出/拉取 Codex 对话并分析罗盘使用”时跑 `codex-thread-export.mjs --analyze-compass`。这层依赖 skill / agent prompt 遵守，没有独立确定性 router。
+自然语言触发：用户说”检查基线质量 / 用罗盘 lint 一下基线 / 看看基线是否可审计”时跑 `compass-baseline-lint.mjs`；说”检查罗盘健康度”时跑 `compass-doctor.mjs`；说”哪些基线过期 / 哪些基线还能信”时跑 `baseline-drift-check.mjs`；说”提交/发版前强检查基线同步”时跑 `baseline-guard.mjs --strict`；说”有没有其他方案 / 扫描外部方案 / 有没有之前写的 plan”时跑 `compass-scan-plans.mjs`；说”升级罗盘/更新项目规则”时跑 `compass-upgrade.mjs`；说”罗盘补项目规则 / 根据当前项目补 AGENTS.md 项目事实”时跑 `compass-project-rules.mjs`；说”导出/拉取 Codex 对话并分析罗盘使用”时跑 `codex-thread-export.mjs --analyze-compass`。这层依赖 skill / agent prompt 遵守，没有独立确定性 router。
 
 ## Hook
 
