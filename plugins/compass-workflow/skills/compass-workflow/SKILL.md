@@ -19,7 +19,7 @@ metadata:
 
 默认执行原则：先想清楚再动手；先定边界；只改必要部分；优先简单方案；优先最小相关验证。若不确定，先读基线、探查或向用户确认，不靠猜；范围外问题登记为后续切片；全量测试/构建只在用户要求、提交/发版前或影响全局契约时运行，重复全量验证需说明原因。
 
-语义化入口：用户说“罗盘接入”时处理初始化、升级、doctor 体检；说“罗盘开工”时先读基线，条件执行探查、建基线或切片；说“罗盘收工”时先看 diff，改变基线断言才同步，小改可跳过；说“对话分析”时独立运行 Codex 会话导出和罗盘使用分析。保留旧自然语言触发，不要求用户改说法。
+语义化入口：用户说“罗盘接入”时处理初始化、升级、doctor 体检；说“罗盘开工”时先读基线，条件执行探查、建基线或切片，若发现 active cut 先给推荐继续项；说“罗盘收工”时先看 diff，改变基线断言才同步，小改可跳过；说“对话分析”时独立运行 Codex 会话导出和罗盘使用分析。保留旧自然语言触发，不要求用户改说法。
 
 ## 启动检查
 
@@ -29,6 +29,8 @@ metadata:
 - legacy：`docs/能力基线/`、`.claude/commands/{survey,baseline,cut,sync,audit}.md`
 
 同时扫描 `~/.claude/plans/`、`~/.codex/plans/`（全局）和项目内 `.claude/plans/`、`.codex/plans/`（项目级）中的外部方案：`node <skill-dir>/scripts/compass-scan-plans.mjs`。发现相关方案后提醒用户：不在罗盘管理中，可用 `compass-import-plan.mjs` 迁移。
+
+若发现项目已有 active cut，不要只要求用户重新指定任务；按最近更新、状态和用户当前目标给出一个推荐继续项，并说明可改选其他任务。
 
 若项目已有本地规则或命令，优先遵守项目文件。若本 skill 与 `AGENTS.md` 冲突，以目标项目的 `AGENTS.md` 为准。
 
@@ -164,6 +166,8 @@ node <skill-dir>/scripts/baseline-drift-check.mjs
 - 开工：`compass-survey-stats.mjs`、`compass-new-baseline.mjs`、`compass-new-cut.mjs`、`compass-scan-plans.mjs`、`compass-import-plan.mjs`。
 - 收工：`baseline-freshness.mjs`、`baseline-drift-check.mjs`、`baseline-guard.mjs --strict`、`compass-baseline-lint.mjs`、`compass-index.mjs --write`。
 - 迁移/分析：`compass-migrate-legacy.mjs`、`codex-thread-export.mjs --analyze-compass`。后者只读读取 Codex thread，写入导出目录，属于独立对话分析入口。
+
+升级罗盘后建议新开会话；若旧会话仍显示旧版本、旧规则或旧缓存路径，再重启 Codex。若技能加载路径失效但有其他可用罗盘技能，不要暴露内部缓存路径；对用户说“已使用本地可用的罗盘能力继续处理，如需确认版本可执行罗盘升级或 doctor”。
 
 自然语言触发：用户说”检查基线质量 / 用罗盘 lint 一下基线 / 看看基线是否可审计”时跑 `compass-baseline-lint.mjs`；说”检查罗盘健康度”时跑 `compass-doctor.mjs`；说”哪些基线过期 / 哪些基线还能信”时跑 `baseline-drift-check.mjs`；说”提交/发版前强检查基线同步”时跑 `baseline-guard.mjs --strict`；说”有没有其他方案 / 扫描外部方案 / 有没有之前写的 plan”时跑 `compass-scan-plans.mjs`；说”升级罗盘/更新项目规则”时跑 `compass-upgrade.mjs`；说”导出/拉取 Codex 对话并分析罗盘使用”时跑 `codex-thread-export.mjs --analyze-compass`。这层依赖 skill / agent prompt 遵守，没有独立确定性 router。
 

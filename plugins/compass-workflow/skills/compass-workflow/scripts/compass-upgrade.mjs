@@ -76,6 +76,7 @@ const doctor = spawnSync("node", [join(scriptDir, "compass-doctor.mjs"), "--root
 
 console.log("Compass upgrade complete.");
 console.log("Boundary: Mutates project guidance; uses doctor verification after writes.");
+console.log("Post-upgrade: 建议新开会话；若旧会话仍显示旧版本、旧规则或旧缓存路径，请重启 Codex。");
 console.log(`Root: ${root}`);
 for (const action of actions) console.log(`- ${action}`);
 if (doctor.stdout.trim()) {

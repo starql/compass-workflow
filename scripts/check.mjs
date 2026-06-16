@@ -266,6 +266,25 @@ runCheck("semantic Compass entries preserve natural-language triggers", () => {
   pass("semantic Compass entries preserve natural-language triggers");
 });
 
+runCheck("semantic Compass entries guide active cuts and post-upgrade reloads", () => {
+  const skill = readFileSync(join(repoRoot, "plugins/compass-workflow/skills/compass-workflow/SKILL.md"), "utf8");
+  const readme = readFileSync(join(repoRoot, "README.md"), "utf8");
+  const init = readFileSync(join(repoRoot, "plugins/compass-workflow/skills/compass-workflow/scripts/init-compass.mjs"), "utf8");
+  for (const [name, content] of [
+    ["README.md", readme],
+    ["SKILL.md", skill],
+    ["init-compass.mjs", init],
+  ]) {
+    for (const phrase of ["active cut", "推荐继续项", "新开会话", "重启 Codex"]) {
+      if (!content.includes(phrase)) throw new Error(`${name} missing active-cut or reload guidance: ${phrase}`);
+    }
+  }
+  for (const phrase of ["不要暴露内部缓存路径", "本地可用的罗盘能力"]) {
+    if (!skill.includes(phrase)) throw new Error(`SKILL.md missing skill fallback wording guidance: ${phrase}`);
+  }
+  pass("semantic Compass entries guide active cuts and post-upgrade reloads");
+});
+
 runCheck("docs describe AGENTS agent workflow block", () => {
   const skill = readFileSync(join(repoRoot, "plugins/compass-workflow/skills/compass-workflow/SKILL.md"), "utf8");
   const readme = readFileSync(join(repoRoot, "README.md"), "utf8");
@@ -446,6 +465,9 @@ runCheck("compass upgrade refreshes project guidance", () => {
     if (result.status !== 0) throw new Error(`upgrade failed: ${result.stderr || result.stdout}`);
     if (!result.stdout.includes("Mutates project guidance") || !result.stdout.includes("doctor verification")) {
       throw new Error(`upgrade output must clarify mutating boundary and doctor verification: ${result.stdout}`);
+    }
+    if (!result.stdout.includes("新开会话") || !result.stdout.includes("重启 Codex")) {
+      throw new Error(`upgrade output must explain post-upgrade reload guidance: ${result.stdout}`);
     }
     const agents = readFileSync(join(root, "AGENTS.md"), "utf8");
     const claude = readFileSync(join(root, "CLAUDE.md"), "utf8");
