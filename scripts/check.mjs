@@ -379,6 +379,22 @@ runCheck("Compass workflow documents release preflight and commit boundary", () 
   pass("Compass workflow documents release preflight and commit boundary");
 });
 
+runCheck("Compass workflow documents shutdown auto commit", () => {
+  const skill = readFileSync(join(repoRoot, "plugins/compass-workflow/skills/compass-workflow/SKILL.md"), "utf8");
+  const readme = readFileSync(join(repoRoot, "README.md"), "utf8");
+  const init = readFileSync(join(repoRoot, "plugins/compass-workflow/skills/compass-workflow/scripts/init-compass.mjs"), "utf8");
+  for (const [name, content] of [
+    ["README.md", readme],
+    ["SKILL.md", skill],
+    ["init-compass.mjs", init],
+  ]) {
+    for (const phrase of ["罗盘收工", "自动 commit", "commit 状态", "已提交", "无需提交", "需要确认"]) {
+      if (!content.includes(phrase)) throw new Error(`${name} missing shutdown auto commit guidance: ${phrase}`);
+    }
+  }
+  pass("Compass workflow documents shutdown auto commit");
+});
+
 runCheck("Compass workflow documents project rules skeleton", () => {
   const skill = readFileSync(join(repoRoot, "plugins/compass-workflow/skills/compass-workflow/SKILL.md"), "utf8");
   const readme = readFileSync(join(repoRoot, "README.md"), "utf8");
@@ -598,7 +614,7 @@ runCheck("compass upgrade refreshes project guidance", () => {
     if (agents.includes("改动落地后，必须")) throw new Error("old sync rule was not replaced");
     if (!agents.includes("改变基线断言")) throw new Error("new sync policy missing from AGENTS.md");
     if (!agents.includes("<!-- compass-agent-workflow:start -->")) throw new Error("AGENTS.md missing agent workflow block after upgrade");
-    if (!agents.includes("罗盘自动调用流程") || !agents.includes("罗盘接入") || !agents.includes("罗盘开工") || !agents.includes("罗盘收工") || !agents.includes("对话分析") || !agents.includes("任务分级") || !agents.includes("sync 状态") || !agents.includes("后续动作") || !agents.includes("优先最小相关验证")) {
+    if (!agents.includes("罗盘自动调用流程") || !agents.includes("罗盘接入") || !agents.includes("罗盘开工") || !agents.includes("罗盘收工") || !agents.includes("对话分析") || !agents.includes("任务分级") || !agents.includes("sync 状态") || !agents.includes("commit 状态") || !agents.includes("后续动作") || !agents.includes("优先最小相关验证")) {
       throw new Error("agent workflow block should define task tiers and completion report format");
     }
     if (agents.includes("是否需要 sync：是/否")) {
@@ -1214,7 +1230,7 @@ runCheck("init-compass smoke test creates no project hook", () => {
     if (!agents.includes("<!-- compass-agent-workflow:start -->")) {
       throw new Error("AGENTS.md should include compass-agent-workflow block");
     }
-    for (const phrase of ["罗盘自动调用流程", "罗盘接入", "罗盘开工", "罗盘收工", "对话分析", "任务分级", "先读基线", "先写切片", "sync 状态", "后续动作", "优先最小相关验证"]) {
+    for (const phrase of ["罗盘自动调用流程", "罗盘接入", "罗盘开工", "罗盘收工", "对话分析", "任务分级", "先读基线", "先写切片", "sync 状态", "commit 状态", "后续动作", "优先最小相关验证"]) {
       if (!agents.includes(phrase)) throw new Error(`agent workflow block missing phrase: ${phrase}`);
     }
     for (const phrase of ["## 项目规则", "### 项目概览", "### 常用命令", "### 验证策略", "### 外部服务与密钥", "### 模块与基线映射", "### 业务术语", "### 禁止事项", "### 提交与工作区"]) {
