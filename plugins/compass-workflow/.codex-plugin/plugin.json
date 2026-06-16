@@ -1,6 +1,6 @@
 {
   "name": "compass-workflow",
-  "version": "0.2.12",
+  "version": "0.2.13",
   "description": "面向 AI 编码长项目的导航工作流：把模块当前实现状态、变更切片和漂移审计分开管理，避免跨会话失忆和文档过期。",
   "author": {
     "name": "starql",
