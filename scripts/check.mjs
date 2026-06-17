@@ -239,6 +239,15 @@ runCheck("personal-use docs describe current quality gate", () => {
   pass("personal-use docs describe current quality gate");
 });
 
+runCheck("local worktree directory stays ignored", () => {
+  const gitignore = readFileSync(join(repoRoot, ".gitignore"), "utf8");
+  if (!gitignore.split(/\r?\n/).includes(".worktrees/")) {
+    throw new Error(".gitignore must include .worktrees/ for local feature worktrees");
+  }
+  execFileSync("git", ["check-ignore", "-q", ".worktrees/foo"], { cwd: repoRoot });
+  pass("local worktree directory stays ignored");
+});
+
 runCheck("natural-language trigger docs cover baseline lint", () => {
   const skill = readFileSync(join(repoRoot, "plugins/compass-workflow/skills/compass-workflow/SKILL.md"), "utf8");
   const readme = readFileSync(join(repoRoot, "README.md"), "utf8");
