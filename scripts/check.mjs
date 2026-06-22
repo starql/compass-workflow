@@ -372,6 +372,26 @@ runCheck("Compass auto update docs keep project refresh manual", () => {
   pass("Compass auto update docs keep project refresh manual");
 });
 
+runCheck("Compass does not manage external global plans", () => {
+  const skill = readFileSync(join(repoRoot, "plugins/compass-workflow/skills/compass-workflow/SKILL.md"), "utf8");
+  const readme = readFileSync(join(repoRoot, "README.md"), "utf8");
+  const scriptsDir = join(repoRoot, "plugins/compass-workflow/skills/compass-workflow/scripts");
+  for (const script of ["compass-scan-plans.mjs", "compass-import-plan.mjs"]) {
+    if (existsSync(join(scriptsDir, script))) {
+      throw new Error(`external global plan script should not exist: ${script}`);
+    }
+  }
+  for (const [name, content] of [
+    ["README.md", readme],
+    ["SKILL.md", skill],
+  ]) {
+    for (const phrase of ["compass-scan-plans", "compass-import-plan", "~/.claude/plans", "~/.codex/plans", "外部方案"]) {
+      if (content.includes(phrase)) throw new Error(`${name} should not mention external global plan management: ${phrase}`);
+    }
+  }
+  pass("Compass does not manage external global plans");
+});
+
 runCheck("Compass workflow documents release preflight and commit boundary", () => {
   const skill = readFileSync(join(repoRoot, "plugins/compass-workflow/skills/compass-workflow/SKILL.md"), "utf8");
   const readme = readFileSync(join(repoRoot, "README.md"), "utf8");
@@ -1001,6 +1021,9 @@ runCheck("compass new-baseline creates draft with required metadata", () => {
       "baseline-paths: src/payments",
       "verified-at:",
       "code-anchor:",
+      "## 二、技术节点",
+      "## 六、依赖与边界",
+      "## 不写入本基线",
     ]) {
       if (!content.includes(phrase)) throw new Error(`baseline missing ${phrase}`);
     }
@@ -1056,7 +1079,15 @@ runCheck("compass baseline-lint reports weak and strong baselines", () => {
 
 - 导出付款服务供订单流程调用。
 
-## 二、行为契约
+## 二、技术节点
+
+| 节点 | 路径 | 当前职责 | 改动风险 |
+|---|---|---|---|
+| 付款入口 | src/payments/index.js | 导出付款服务 | 改动会影响订单付款契约 |
+
+只放稳定关键节点，不放完整文件树。
+
+## 三、行为契约
 
 **正常路径：**
 - 当订单提交付款请求 → 应返回付款处理结果 [可测]
@@ -1067,21 +1098,34 @@ runCheck("compass baseline-lint reports weak and strong baselines", () => {
 **明确未保证：**
 - 不保证跨境支付通道。
 
-## 三、当前实现状态与差距
+## 四、当前实现状态与差距
 
 1. **付款处理已接入订单流程** → **当前代码通过 src/payments/index.js 暴露入口**。
 
-## 四、数据模型
+## 五、数据模型与持久化
 
 - PaymentResult 包含状态和错误信息。
 
-## 五、关键历史决策
+## 六、依赖与边界
+
+- 当前不直接依赖外部支付网关；调用方负责通道适配。
+
+## 七、关键历史决策
 
 1. **保留同步入口** - 个人项目当前无需异步队列。
 
-## 六、技术债 / 脆弱点清单
+## 八、技术债 / 脆弱点清单
 
 1. 错误分类较粗 - 后续审计时再拆。
+
+## 不写入本基线
+
+- 本轮完成了什么。
+- 下一步计划。
+- cut 任务列表。
+- 临时 QA 截图和人工待判断。
+- 已解决且不再影响维护的历史问题。
+- 大段源码索引或完整文件树。
 `,
     );
     const strong = spawnSync(
@@ -1133,6 +1177,81 @@ runCheck("compass doctor includes baseline quality warnings", () => {
     rmSync(root, { recursive: true, force: true });
   }
   pass("compass doctor includes baseline quality warnings");
+});
+
+runCheck("compass doctor recommends old baseline structure upgrade", () => {
+  const root = mkdtempSync(join(tmpdir(), "compass-check-doctor-structure-"));
+  try {
+    execFileSync(
+      "node",
+      ["plugins/compass-workflow/skills/compass-workflow/scripts/init-compass.mjs", "--root", root],
+      { cwd: repoRoot, stdio: "pipe" },
+    );
+    mkdirSync(join(root, "src/payments"), { recursive: true });
+    writeFileSync(join(root, "src/payments/index.js"), "export const ok = true;\n");
+    writeFileSync(
+      join(root, "docs/compass/baselines/payments.md"),
+      `# payments 能力基线
+
+<!-- baseline-id: payments -->
+<!-- baseline-paths: src/payments -->
+<!-- verified-at: 2026-06-10 -->
+<!-- code-anchor: none -->
+
+## 模块定位
+
+支付模块处理订单付款入口，主要入口是 src/payments/index.js。
+
+## 一、对外能力
+
+- 导出付款服务供订单流程调用。
+
+## 二、行为契约
+
+**正常路径：**
+- 当订单提交付款请求 → 应返回付款处理结果 [可测]
+
+**失败 / 边界：**
+- 当付款服务不可用 → 应返回明确失败状态 [可测]
+
+**明确未保证：**
+- 不保证跨境支付通道。
+
+## 三、当前实现状态与差距
+
+1. **付款处理已接入订单流程** → **当前代码通过 src/payments/index.js 暴露入口**。
+
+## 四、数据模型
+
+- PaymentResult 包含状态和错误信息。
+
+## 五、关键历史决策
+
+1. **保留同步入口** - 个人项目当前无需异步队列。
+
+## 六、技术债 / 脆弱点清单
+
+1. 错误分类较粗 - 后续审计时再拆。
+`,
+    );
+    const result = spawnSync(
+      "node",
+      ["plugins/compass-workflow/skills/compass-workflow/scripts/compass-doctor.mjs", "--root", root],
+      { cwd: repoRoot, encoding: "utf8" },
+    );
+    if (result.status !== 0) throw new Error(`old structure should be a warning, not an error: ${result.stdout}`);
+    if (!result.stdout.includes("Compass doctor: warning")) {
+      throw new Error(`doctor did not report warning: ${result.stdout.trim()}`);
+    }
+    for (const phrase of ["旧版基线结构", "用罗盘升级旧基线结构", "先创建切片"]) {
+      if (!result.stdout.includes(phrase)) {
+        throw new Error(`doctor output missed old structure guidance "${phrase}": ${result.stdout.trim()}`);
+      }
+    }
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+  pass("compass doctor recommends old baseline structure upgrade");
 });
 
 runCheck("compass survey-stats reports objective project signals", () => {

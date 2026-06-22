@@ -7,12 +7,17 @@ import { fileURLToPath } from "node:url";
 const requiredSections = [
   "模块定位",
   "对外能力",
+  "技术节点",
   "行为契约",
   "当前实现状态",
   "数据模型",
+  "依赖与边界",
   "历史",
   "技术债",
+  "不写入本基线",
 ];
+
+const newStructureSections = new Set(["技术节点", "依赖与边界", "不写入本基线"]);
 
 function usage() {
   console.error(`Usage: node compass-baseline-lint.mjs [--root <path>] [--json]
@@ -89,7 +94,17 @@ export function lintBaselines(rootInput = process.cwd()) {
     if (hasPlaceholder(content)) add(errors, relative, "placeholder content remains");
 
     for (const section of requiredSections) {
-      if (!content.includes(section)) add(warnings, relative, `missing core section: ${section}`);
+      if (!content.includes(section)) {
+        if (newStructureSections.has(section)) {
+          add(
+            warnings,
+            relative,
+            `旧版基线结构: missing core section: ${section}; 建议用户确认后说“用罗盘升级旧基线结构”，罗盘会先创建切片再升级`,
+          );
+        } else {
+          add(warnings, relative, `missing core section: ${section}`);
+        }
+      }
     }
 
     const pathsRaw = readMeta(content, "baseline-paths");

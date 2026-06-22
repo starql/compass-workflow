@@ -324,7 +324,7 @@ function renderCompassAnalysis(records, items) {
     if (/调研|开源|是否可行|分析/.test(record.title) && metrics.baseline > 0) suggestions.add("调研/讨论场景应使用只读基线引用模式，不默认创建 cut 或 sync。");
   }
 
-  if (!suggestions.size) suggestions.add("未发现明显罗盘噪音；继续保持复杂改动走 cut/sync，小改直接处理。");
+  if (!suggestions.size) suggestions.add("未发现明显罗盘噪音；继续保持复杂改动走切片/同步，小改直接处理。");
 
   const lines = [
     "# 罗盘实际使用情况分析",

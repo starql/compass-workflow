@@ -93,7 +93,7 @@ node plugins/compass-workflow/skills/compass-workflow/scripts/init-compass.mjs -
 - `--claude-link`：创建 `CLAUDE.md` 并写入 `@AGENTS.md` 引用
 - `--legacy-layout`：使用旧版 `docs/能力基线/` + `docs/superpowers/plans/` 布局
 
-初始化后不要立刻给所有模块建基线——要动哪个复杂模块，才给哪个模块建基线。项目陌生或已失控，先做 `/探查`。
+初始化后不要立刻给所有模块建基线——要动哪个复杂模块，才给哪个模块建基线。项目陌生或已失控，先说“用罗盘探查这个项目”。
 
 ### 罗盘自动调用流程
 
@@ -258,7 +258,7 @@ AI 只读基线 → 列候选切片 → 写切片 plan → 等你确认范围。
 实施完成后：
 
 ```
-/同步 图片生成
+罗盘同步 图片生成 基线
 ```
 
 AI 更新基线、归档切片 plan、刷新 index。
@@ -381,9 +381,11 @@ AI 跑 `node scripts/compass/baseline-drift-check.mjs`，告诉你哪些 fresh�
 | `compass-baseline-lint.mjs` | 基线质量检查 | 写完/同步基线后，检查元数据、占位符、核心章节和可测行为契约 | `用罗盘检查这个项目的基线质量` / `用罗盘 lint 一下基线` |
 | `compass-new-baseline.mjs` | 创建基线草稿 | 建新模块基线时，自动补元数据占位 | `给 <模块> 建立能力基线` |
 | `compass-new-cut.mjs` | 创建切片草稿 | 写新切片时，避免手写模板漏元数据 | `给 <模块> 写一个切片，主题是 <主题>` |
-| `compass-survey-stats.mjs` | 探查统计 | `/探查` 前收集文件数、行数、churn、测试和巨石文件 | `用罗盘探查这个项目` |
+| `compass-survey-stats.mjs` | 探查统计 | 探查前收集文件数、行数、churn、测试和巨石文件 | `用罗盘探查这个项目` |
 | `compass-project-rules.mjs` | 补项目规则候选事实 | 初始化/升级后，基于本地文件填充 `AGENTS.md` 的项目规则候选区块 | `罗盘补项目规则` |
 | `compass-migrate-legacy.mjs` | 旧布局迁移 | 从 `docs/能力基线` / `docs/superpowers/plans` 迁到 `docs/compass` | `把旧罗盘布局迁移到 v2` |
+
+旧基线结构升级由罗盘医生先诊断。看到“旧版基线结构” warning 后，说 `用罗盘升级旧基线结构`；罗盘会先创建升级切片，确认范围后再改已有基线。
 | `compass-upgrade.mjs` | 执行项目规则升级 | 会改目标项目 `AGENTS.md`、`CLAUDE.md`、模板和 workflow；若发现 `workflow.md` / `_template.md` 等 legacy v2 旧入口，会改成指向 `工作流.md` / `_模板.md` 的兼容入口；最后调用 doctor 只读复核 | `升级这个项目的罗盘规则` |
 | `codex-thread-export.mjs --analyze-compass` | 导出并分析 Codex 对话 | 只读读取本机 Codex 对话；只写导出目录；用于复盘罗盘噪音和改进点 | `导出这些 Codex 会话并分析罗盘使用情况` |
 

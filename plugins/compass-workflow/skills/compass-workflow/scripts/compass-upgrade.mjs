@@ -155,7 +155,7 @@ function neutralizeLegacyV2Aliases(projectRoot, isLegacyLayout) {
     if (!existsSync(target)) continue;
     writeFileSync(
       target,
-      `# 兼容入口：${alias.title}\n\n此文件是旧路径兼容入口。当前规则以 \`${alias.canonical}\` 为准；请不要在这里维护第二份规则。\n\n同步边界：只有改变基线断言或完成切片时才需要 \`/同步 <模块>\`；小 bug、小样式、文案、日志、测试补充、局部防御性修复或纯机械改名可跳过或延迟同步。\n`,
+      `# 兼容入口：${alias.title}\n\n此文件是旧路径兼容入口。当前规则以 \`${alias.canonical}\` 为准；请不要在这里维护第二份规则。\n\n同步边界：只有改变基线断言或完成切片时才需要用自然语言触发“罗盘同步 <模块> 基线”；小 bug、小样式、文案、日志、测试补充、局部防御性修复或纯机械改名可跳过或延迟同步。\n`,
     );
     updated.push(`legacy alias neutralized: ${alias.path}`);
   }

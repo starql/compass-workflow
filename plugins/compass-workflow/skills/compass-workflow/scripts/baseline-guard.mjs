@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // 能力基线兜底 hook（Stop 事件）：
-// 检测"某模块源码有未提交改动，但其能力基线文档未同步"，在对话收尾时提醒 /sync。
+// 检测"某模块源码有未提交改动，但其能力基线文档未同步"，在对话收尾时提醒罗盘同步。
 // 数据源：baseline 文件顶部的 `<!-- baseline-paths: a, b -->` 标注。
 // 失败开放：任何异常一律 exit 0，绝不因 hook 自身问题卡住用户。
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
@@ -175,9 +175,9 @@ function isLowRiskPath(path) {
 function formatReminder(stale, strict) {
   const modules = summarizeModules(stale);
   if (strict) {
-    return `罗盘强提醒：提交/发版前请先同步 ${modules} 的能力基线，或明确决定暂不同步。\n`;
+    return `罗盘强提醒：提交/发版前请先说“罗盘同步 ${modules} 基线”，或明确决定暂不同步。\n`;
   }
-  return `罗盘提醒：${modules} 有源码改动。若本次改变了基线断言，收尾前同步能力基线；小 bug、小样式、文案或测试补充可延迟同步或跳过。\n`;
+  return `罗盘提醒：${modules} 有源码改动。若本次改变了基线断言，收尾前说“罗盘同步 ${modules} 基线”；小 bug、小样式、文案或测试补充可延迟同步或跳过。\n`;
 }
 
 main()

@@ -23,7 +23,9 @@ metadata:
 
 工作区干净不等于提交边界干净：commit 前如果存在多主题未提交改动，先按文件和主题列出将提交内容；包含非本轮任务内容时，先确认一起提交还是拆分提交。
 
-语义化入口：用户说“罗盘接入”时处理初始化、升级、doctor 体检；说“罗盘开工”时先读基线，条件执行探查、建基线或切片，若发现 active cut 先给推荐继续项；说“罗盘收工”时先看 diff，改变基线断言才同步，小改可跳过，同步判断和最小相关验证完成后，若改动属于本轮单一主题且提交边界清楚，自动 commit；若存在多主题、非本轮改动、验证失败或同步未完成，先汇报并等待确认；说“对话分析”时独立运行 Codex 会话导出和罗盘使用分析。保留旧自然语言触发，不要求用户改说法。
+语义化入口：用户说“罗盘接入”时处理初始化、升级、doctor 体检；说“罗盘开工”时先读基线，条件执行探查、建基线或切片，若发现 active cut 先给推荐继续项；说“罗盘收工”时先看 diff，改变基线断言才同步，小改可跳过，同步判断和最小相关验证完成后，若改动属于本轮单一主题且提交边界清楚，自动 commit；若存在多主题、非本轮改动、验证失败或同步未完成，先汇报并等待确认；说“用罗盘升级旧基线结构”时先创建旧基线升级切片，确认后再改已有基线；说“对话分析”时独立运行 Codex 会话导出和罗盘使用分析。保留旧自然语言触发，不要求用户改说法。
+
+罗盘只管理目标仓库内的当前方案、基线和切片；不默认检索、迁移或归档仓库外的历史草稿。
 
 ## 启动检查
 
@@ -31,8 +33,6 @@ metadata:
 
 - `AGENTS.md`、`docs/compass/index.md`、`docs/compass/baselines/`、`docs/compass/cuts/`
 - legacy：`docs/能力基线/`、`.claude/commands/{survey,baseline,cut,sync,audit}.md`
-
-同时扫描 `~/.claude/plans/`、`~/.codex/plans/`（全局）和项目内 `.claude/plans/`、`.codex/plans/`（项目级）中的外部方案：`node <skill-dir>/scripts/compass-scan-plans.mjs`。发现相关方案后提醒用户：不在罗盘管理中，可用 `compass-import-plan.mjs` 迁移。
 
 若发现项目已有 active cut，不要只要求用户重新指定任务；按最近更新、状态和用户当前目标给出一个推荐继续项，并说明可改选其他任务。
 
@@ -125,6 +125,8 @@ plan 必须包含：
 
 写完后等用户确认范围，再实施。
 
+旧基线结构升级也必须先走切片。若罗盘医生提示“旧版基线结构”，且用户确认“用罗盘升级旧基线结构”，先创建升级切片；详细边界见 `references/workflow.md`。
+
 ### 实施切片
 
 用户确认 plan 后再动代码。只做 plan 范围内的事，按项目测试和提交规则验证。发现范围外问题，记录为后续切片，不顺手扩大。
@@ -168,7 +170,7 @@ node <skill-dir>/scripts/baseline-drift-check.mjs
 `init-compass.mjs` / `compass-upgrade.mjs` 会维护 `AGENTS.md` 的 `compass-agent-workflow` 标准区块，名称是“罗盘自动调用流程”，只写语义入口、任务分级、罗盘边界、sync 判断、收工自动 commit 和 `sync 状态 / commit 状态 / 后续动作` 收尾汇报；项目事实规则留在其他章节。
 若缺少 `## 项目规则`，初始化和升级会追加通用骨架且不覆盖已有项目规则；骨架含项目概览、常用命令、验证策略、外部服务与密钥、模块与基线映射、业务术语、禁止事项、提交与工作区；用户说“罗盘补项目规则”时运行 `compass-project-rules.mjs`，根据 `package.json`、README、罗盘首页和 baselines 生成标注 `已验证`、`推断`、`待确认` 的候选事实，只更新自动候选区块。
 - 接入/升级：`init-compass.mjs`、`compass-upgrade.mjs`、`compass-doctor.mjs`、`compass-project-rules.mjs`；处理 legacy v2 兼容入口和项目事实候选补全。
-- 开工：`compass-survey-stats.mjs`、`compass-new-baseline.mjs`、`compass-new-cut.mjs`、`compass-scan-plans.mjs`、`compass-import-plan.mjs`。
+- 开工：`compass-survey-stats.mjs`、`compass-new-baseline.mjs`、`compass-new-cut.mjs`。
 - 收工：`baseline-freshness.mjs`、`baseline-drift-check.mjs`、`baseline-guard.mjs --strict`、`compass-baseline-lint.mjs`、`compass-index.mjs --write`。
 - 迁移/分析：`compass-migrate-legacy.mjs`、`codex-thread-export.mjs --analyze-compass`。后者只读读取 Codex thread，写入导出目录，属于独立对话分析入口。
 
@@ -176,7 +178,7 @@ node <skill-dir>/scripts/baseline-drift-check.mjs
 
 自动更新 Compass 插件只更新插件包本身，不会自动改写项目规则；刷新项目 `AGENTS.md`、模板和 workflow 仍需运行 `compass-upgrade.mjs --root <project>` 或自然语言触发“罗盘升级这个项目”。
 
-自然语言触发：用户说”检查基线质量 / 用罗盘 lint 一下基线 / 看看基线是否可审计”时跑 `compass-baseline-lint.mjs`；说”检查罗盘健康度”时跑 `compass-doctor.mjs`；说”哪些基线过期 / 哪些基线还能信”时跑 `baseline-drift-check.mjs`；说”提交/发版前强检查基线同步”时跑 `baseline-guard.mjs --strict`；说”有没有其他方案 / 扫描外部方案 / 有没有之前写的 plan”时跑 `compass-scan-plans.mjs`；说”升级罗盘/更新项目规则”时跑 `compass-upgrade.mjs`；说”罗盘补项目规则 / 根据当前项目补 AGENTS.md 项目事实”时跑 `compass-project-rules.mjs`；说”导出/拉取 Codex 对话并分析罗盘使用”时跑 `codex-thread-export.mjs --analyze-compass`。这层依赖 skill / agent prompt 遵守，没有独立确定性 router。
+自然语言触发：用户说”检查基线质量 / 用罗盘 lint 一下基线 / 看看基线是否可审计”时跑 `compass-baseline-lint.mjs`；说”检查罗盘健康度”时跑 `compass-doctor.mjs`；说”哪些基线过期 / 哪些基线还能信”时跑 `baseline-drift-check.mjs`；说”提交/发版前强检查基线同步”时跑 `baseline-guard.mjs --strict`；说”升级罗盘/更新项目规则”时跑 `compass-upgrade.mjs`；说“用罗盘升级旧基线结构”时先用 `compass-new-cut.mjs` 创建旧基线升级切片，等用户确认后再改已有基线；说”罗盘补项目规则 / 根据当前项目补 AGENTS.md 项目事实”时跑 `compass-project-rules.mjs`；说”导出/拉取 Codex 对话并分析罗盘使用”时跑 `codex-thread-export.mjs --analyze-compass`。这层依赖 skill / agent prompt 遵守，没有独立确定性 router。
 
 ## Hook
 
@@ -185,7 +187,7 @@ node <skill-dir>/scripts/baseline-drift-check.mjs
 注意：
 
 - hook 是提醒，不是强制拦截；提交/发版前强检查使用 `baseline-guard.mjs --strict`。
-- hook 不自动执行 `/同步`。
+- hook 不自动执行罗盘同步。
 - hook 不修改代码或文档。
 - Codex 当前主要使用 skill 和脚本，不依赖这个 Stop hook。
 - 旧项目级 `.claude/hooks/baseline-guard.mjs` 可删除，避免重复提醒。
@@ -193,8 +195,5 @@ node <skill-dir>/scripts/baseline-drift-check.mjs
 
 ## References
 
-- `references/workflow.md`：完整方法论、基线有效性、生命周期、提交规则。
-- `references/templates.md`：首页、基线、切片模板。
-- `references/migration-guide.md`：目标项目接入和 legacy 布局迁移。
-
-用户想了解插件本身或入门教程时，读仓库根目录 `README.md`，不要从 skill references 读取长篇介绍。
+- `references/workflow.md`：完整方法论、基线有效性、生命周期、提交规则；`references/templates.md`：首页、基线、切片模板；`references/migration-guide.md`：目标项目接入和 legacy 布局迁移。
+- 用户想了解插件本身或入门教程时，读仓库根目录 `README.md`，不要从 skill references 读取长篇介绍。
