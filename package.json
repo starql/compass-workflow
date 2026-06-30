@@ -1,6 +1,6 @@
 {
   "name": "compass-workflow",
-  "version": "0.2.16",
+  "version": "0.2.17",
   "private": true,
   "description": "Compass Workflow — AI 编码长项目导航系统",
   "scripts": {
