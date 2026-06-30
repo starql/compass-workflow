@@ -52,7 +52,7 @@ function slug(value) {
     .replace(/\s+/g, "-")
     .replace(/-+/g, "-")
     .replace(/^-|-$/g, "")
-    || "module";
+    || "模块";
 }
 
 function currentCommit() {

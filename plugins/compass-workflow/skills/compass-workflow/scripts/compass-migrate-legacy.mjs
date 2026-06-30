@@ -112,7 +112,7 @@ const index = `# Compass Index
 `;
 
 writeIfAllowed(join(root, "docs/compass/工作流.md"), workflow);
-writeIfAllowed(join(root, "docs/compass/index.md"), index);
+writeIfAllowed(join(root, "docs/compass/首页.md"), index);
 
 console.log("Migrated legacy Compass layout to docs/compass.");
 console.log("Legacy files were copied, not deleted.");

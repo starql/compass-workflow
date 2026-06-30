@@ -92,7 +92,7 @@ const layout = legacyLayout
       surveyDir: "docs/compass/surveys",
       auditDir: "docs/compass/audits",
       workflowPath: "docs/compass/工作流.md",
-      indexPath: "docs/compass/index.md",
+      indexPath: "docs/compass/首页.md",
       baselineRef: "docs/compass/baselines/<module>.md",
       cutRef: "docs/compass/cuts/",
     };

@@ -54,7 +54,7 @@ function slug(value) {
     .replace(/\s+/g, "-")
     .replace(/-+/g, "-")
     .replace(/^-|-$/g, "")
-    || "untitled";
+    || "未命名";
 }
 
 const fileName = `${date}-${slug(moduleName)}-${slug(topic)}.md`;

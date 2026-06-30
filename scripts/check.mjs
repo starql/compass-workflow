@@ -1306,7 +1306,7 @@ runCheck("compass migrate-legacy copies legacy docs into v2 layout", () => {
     if (!existsSync(join(root, "docs/compass/cuts/2026-06-10-支付模块-退款.md"))) {
       throw new Error("cut was not migrated");
     }
-    if (!existsSync(join(root, "docs/compass/index.md"))) throw new Error("v2 index was not created");
+    if (!existsSync(join(root, "docs/compass/首页.md"))) throw new Error("v2 index was not created");
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
@@ -1349,7 +1349,7 @@ runCheck("init-compass smoke test creates no project hook", () => {
     );
     for (const path of [
       "AGENTS.md",
-      "docs/compass/index.md",
+      "docs/compass/首页.md",
       "docs/compass/baselines/_模板.md",
     ]) {
       if (!existsSync(join(root, path))) throw new Error(`missing initialized file: ${path}`);

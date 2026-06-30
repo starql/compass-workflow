@@ -121,7 +121,8 @@ let layout = null;
 if (hasV2) {
   layout = {
     name: "v2",
-    indexPath: "docs/compass/index.md",
+    indexPath: "docs/compass/首页.md",
+    indexAliases: ["docs/compass/index.md"],
     workflowPath: "docs/compass/工作流.md",
     workflowAliases: ["docs/compass/workflow.md"],
     baselineDir: "docs/compass/baselines",
@@ -138,6 +139,7 @@ if (hasV2) {
   layout = {
     name: "legacy",
     indexPath: "docs/能力基线/_index.md",
+    indexAliases: [],
     workflowPath: "docs/engineering/能力基线工作流.md",
     workflowAliases: [],
     baselineDir: "docs/能力基线",
@@ -156,17 +158,18 @@ if (hasV2) {
 
 if (layout) {
   [
-    layout.indexPath,
     layout.baselineDir,
     layout.cutDir,
     layout.archiveDir,
     layout.surveyDir,
     layout.auditDir,
   ].forEach(requirePath);
+  requireAnyPath(layout.indexPath, layout.indexAliases);
   requireAnyPath(layout.workflowPath, layout.workflowAliases);
   requireAnyPath(layout.baselineTemplate, layout.baselineTemplateAliases);
   requireAnyPath(layout.cutTemplate, layout.cutTemplateAliases);
 
+  for (const alias of layout.indexAliases) warnLegacyPath(alias, layout.indexPath);
   for (const alias of layout.workflowAliases) warnLegacyPath(alias, layout.workflowPath);
   for (const alias of layout.baselineTemplateAliases) warnLegacyPath(alias, layout.baselineTemplate);
   for (const alias of layout.cutTemplateAliases) warnLegacyPath(alias, layout.cutTemplate);
@@ -196,6 +199,8 @@ if (layout) {
   [
     "AGENTS.md",
     "CLAUDE.md",
+    layout.indexPath,
+    ...layout.indexAliases,
     layout.workflowPath,
     ...layout.workflowAliases,
     layout.baselineTemplate,

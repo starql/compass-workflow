@@ -148,6 +148,11 @@ function neutralizeLegacyV2Aliases(projectRoot, isLegacyLayout) {
       canonical: "docs/compass/cuts/_模板.md",
       title: "切片模板",
     },
+    {
+      path: "docs/compass/index.md",
+      canonical: "docs/compass/首页.md",
+      title: "罗盘首页",
+    },
   ];
   const updated = [];
   for (const alias of aliases) {

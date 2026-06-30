@@ -13,7 +13,7 @@ const layout = hasV2
   ? {
       name: "v2",
       root: "docs/compass",
-      indexPath: "docs/compass/index.md",
+      indexPath: "docs/compass/首页.md",
       baselineDir: "docs/compass/baselines",
       cutDir: "docs/compass/cuts",
       cutArchiveDir: "docs/compass/cuts/archive",
@@ -122,7 +122,7 @@ try {
 }
 
 const baselines = listMarkdown(layout.baselineDir).map(parseBaseline);
-const activeCuts = listMarkdown(layout.cutDir).filter((f) => f !== "index.md").map(planProgress);
+const activeCuts = listMarkdown(layout.cutDir).filter((f) => f !== "首页.md").map(planProgress);
 const archivedCuts = listMarkdown(layout.cutArchiveDir);
 const surveys = listMarkdown(layout.surveyDir).filter((f) => f.includes("survey") || f.includes("选靶"));
 const audits = listMarkdown(layout.auditDir).filter((f) => f.includes("audit") || f.includes("审计"));
