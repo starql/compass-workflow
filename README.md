@@ -215,7 +215,7 @@ implement 实施
 
 ```text
 docs/compass/
-├── index.md                 # 用户查看入口，罗盘仪表盘
+├── 首页.md                   # 用户查看入口，罗盘仪表盘
 ├── 工作流.md                 # 本项目内的罗盘说明
 ├── baselines/               # 当前实现状态，不能随便过期
 │   └── _模板.md
@@ -226,7 +226,7 @@ docs/compass/
 └── audits/                  # 审计报告，日期快照
 
 scripts/compass/
-├── compass-index.mjs        # 刷新 index.md
+├── compass-index.mjs        # 刷新 首页.md
 ├── baseline-freshness.mjs   # 查一个模块是否漂移
 ├── baseline-drift-check.mjs # 查所有模块是否漂移
 ├── compass-doctor.mjs       # 检查罗盘布局和元数据
@@ -291,14 +291,14 @@ AI 跑 `node scripts/compass/baseline-drift-check.mjs`，告诉你哪些 fresh�
 
 罗盘初始化到目标项目后，人类入口是：
 
-- `docs/compass/index.md`：当前罗盘仪表盘，列出基线、活跃切片、归档和漂移状态。
+- `docs/compass/首页.md`：当前罗盘仪表盘，列出基线、活跃切片、归档和漂移状态。
 - `docs/compass/baselines/`：模块当前实现状态。这里不能随便过期。
 - `docs/compass/cuts/`：正在施工的切片 plan。
 - `docs/compass/cuts/archive/`：已经完成的历史计划。
 - `docs/compass/surveys/`：模块扫描报告，属于日期快照。
 - `docs/compass/audits/`：审计报告，属于日期快照。
 
-如果你只想快速判断项目是否还在掌控内，先看 `docs/compass/index.md`。
+如果你只想快速判断项目是否还在掌控内，先看 `docs/compass/首页.md`。
 
 ## Skill 和项目文件的边界
 
@@ -406,6 +406,97 @@ pnpm release:major  # major 升版
 ```
 
 所有脚本都是纯 Node.js，零外部依赖。
+
+## 发布与推送
+
+### 发版流程
+
+发版使用 `release.mjs`，自动完成版本号升级、文件同步、check 校验、commit、tag 和推送。
+
+```bash
+pnpm release         # patch 0.2.17 → 0.2.18（默认）
+pnpm release:patch   # 同上，显式 patch
+pnpm release:minor   # minor 0.2.17 → 0.3.0
+pnpm release:major   # major 0.2.17 → 1.0.0
+```
+
+`release.mjs` 的执行步骤：
+
+1. **检查工作区**：要求 `git status` 干净，否则拒绝执行
+2. **升版号**：更新 `package.json` 的 `version`
+3. **同步版本**：将新版本写入 5 个文件：
+   - `plugins/compass-workflow/.claude-plugin/plugin.json`
+   - `plugins/compass-workflow/.codex-plugin/plugin.json`
+   - `.claude-plugin/marketplace.json`
+   - `.agents/plugins/marketplace.json`
+   - `plugins/compass-workflow/skills/compass-workflow/scripts/init-compass.mjs`（`VERSION` 常量）
+4. **运行 check**：执行 `npm run check`，55 项 smoke test 全部通过才继续
+5. **提交**：`chore: bump version to X.Y.Z`
+6. **打 tag**：`vX.Y.Z`
+7. **推送**：`git push origin main --tags`
+
+### 推送失败的恢复
+
+如果第 7 步因网络问题失败（如 GitHub 不可达），本地状态已经是完整的：
+
+```bash
+# 确认本地 commit 和 tag
+git log --oneline -3
+git tag --points-at HEAD
+
+# 网络恢复后手动推送
+git push origin main --tags
+```
+
+不需要重新运行 `pnpm release`，因为版本号、commit、tag 都已经就绪。
+
+### 手动推送场景
+
+`release.mjs` 的自动推送要求本机已配置 GitHub 访问权限。如果没有配置：
+
+```bash
+# 方式一：gh CLI
+gh auth login -h github.com
+gh auth setup-git
+
+# 方式二：直接设 token
+export GH_TOKEN=ghp_xxxxxxxxxxxx
+
+# 方式三：配置 git credential
+git config --global credential.helper osxkeychain
+```
+
+如果使用 SSH 而不是 HTTPS，需要把 remote 改成 SSH：
+
+```bash
+git remote set-url origin git@github.com:starql/compass-workflow.git
+```
+
+### 发布后验证
+
+推送成功后，确认远端版本可见：
+
+```bash
+# 查看远端 tag
+git ls-remote --tags origin | grep v0.2.17
+
+# 在 GitHub 上查看 release 页面
+open https://github.com/starql/compass-workflow/releases
+```
+
+用户端通过 marketplace 更新插件：
+
+```bash
+# Claude Code
+claude plugin marketplace update gylc
+claude plugin update compass-workflow@gylc
+
+# Codex
+codex plugin marketplace upgrade gylc
+codex plugin add compass-workflow@gylc
+```
+
+注意：自动更新只更新插件包本身，不会自动改写项目规则。刷新项目 `AGENTS.md`、模板和 workflow 仍需要手动运行 `compass-upgrade.mjs --root <project>` 或说「罗盘升级这个项目」。
 
 ## 与 Superpowers 的协作
 
