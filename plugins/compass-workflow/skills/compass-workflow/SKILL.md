@@ -23,18 +23,24 @@ metadata:
 
 工作区干净不等于提交边界干净：commit 前如果存在多主题未提交改动，先按文件和主题列出将提交内容；包含非本轮任务内容时，先确认一起提交还是拆分提交。
 
-语义化入口：用户说“罗盘接入”时处理初始化、升级、doctor 体检；说“罗盘开工”时先读基线，条件执行探查、建基线或切片，若发现 active cut 先给推荐继续项；说“罗盘收工”时先看 diff，改变基线断言才同步，小改可跳过，同步判断和最小相关验证完成后，若改动属于本轮单一主题且提交边界清楚，自动 commit；若存在多主题、非本轮改动、验证失败或同步未完成，先汇报并等待确认；说“用罗盘升级旧基线结构”时先创建旧基线升级切片，确认后再改已有基线；说“对话分析”时独立运行 Codex 会话导出和罗盘使用分析。保留旧自然语言触发，不要求用户改说法。
+语义化入口：用户说“罗盘接入”时处理初始化、升级、doctor 体检；说”罗盘开工”时先跑 index 拿快照、定向读目标基线，若发现 active cut 先给推荐继续项，条件执行探查、建基线或切片；说“罗盘收工”时先看 diff，改变基线断言才同步，小改可跳过，同步判断和最小相关验证完成后，若改动属于本轮单一主题且提交边界清楚，自动 commit；若存在多主题、非本轮改动、验证失败或同步未完成，先汇报并等待确认；说“用罗盘升级旧基线结构”时先创建旧基线升级切片，确认后再改已有基线；说“对话分析”时独立运行 Codex 会话导出和罗盘使用分析。保留旧自然语言触发，不要求用户改说法。
 
 罗盘只管理目标仓库内的当前方案、基线和切片；不默认检索、迁移或归档仓库外的历史草稿。
 
 ## 启动检查
 
-触发本 skill 后，先查看目标仓库是否已有罗盘文件：
+触发本 skill 后，只检测目标仓库的罗盘文件布局，不要逐个读 `baselines/` 和 `cuts/` 全文：
 
 - `AGENTS.md`、`docs/compass/index.md`、`docs/compass/baselines/`、`docs/compass/cuts/`
 - legacy：`docs/能力基线/`、`.claude/commands/{survey,baseline,cut,sync,audit}.md`
 
-若发现项目已有 active cut，不要只要求用户重新指定任务；按最近更新、状态和用户当前目标给出一个推荐继续项，并说明可改选其他任务。
+### 罗盘开工读取路径
+
+说"罗盘开工"时按三步定向读取，条件执行探查、建基线或切片，避免全局扫描又漏掉 active cut：
+
+1. **拿全局快照**：跑 `node <skill-dir>/scripts/compass-index.mjs`（不带 `--write`，只输出 stdout）。一次拿到模块清单、各基线 drift、所有 active cut 的 `Current`/`Next`。这是开工唯一的全局读取，不要再去逐个读 `baselines/` 或 `cuts/` 全文。
+2. **定位并读目标基线**：从用户消息确认这次要改哪个模块，只读那一个基线全文。没有可信基线且马上要改非平凡模块时，才走"基线"动作新建。
+3. **给推荐继续项**：若快照显示目标模块有 active cut，读它的 `Current`/`Next`，按最近更新、状态和当前目标给一个推荐继续项，说明可改选其他任务，不要只要求用户重新指定。
 
 若项目已有本地规则或命令，优先遵守项目文件。若本 skill 与 `AGENTS.md` 冲突，以目标项目的 `AGENTS.md` 为准。
 
@@ -170,7 +176,7 @@ node <skill-dir>/scripts/baseline-drift-check.mjs
 `init-compass.mjs` / `compass-upgrade.mjs` 会维护 `AGENTS.md` 的 `compass-agent-workflow` 标准区块，名称是“罗盘自动调用流程”，只写语义入口、任务分级、罗盘边界、sync 判断、收工自动 commit 和 `sync 状态 / commit 状态 / 后续动作` 收尾汇报；项目事实规则留在其他章节。
 若缺少 `## 项目规则`，初始化和升级会追加通用骨架且不覆盖已有项目规则；骨架含项目概览、常用命令、验证策略、外部服务与密钥、模块与基线映射、业务术语、禁止事项、提交与工作区；用户说“罗盘补项目规则”时运行 `compass-project-rules.mjs`，根据 `package.json`、README、罗盘首页和 baselines 生成标注 `已验证`、`推断`、`待确认` 的候选事实，只更新自动候选区块。
 - 接入/升级：`init-compass.mjs`、`compass-upgrade.mjs`、`compass-doctor.mjs`、`compass-project-rules.mjs`；处理 legacy v2 兼容入口和项目事实候选补全。
-- 开工：`compass-survey-stats.mjs`、`compass-new-baseline.mjs`、`compass-new-cut.mjs`。
+- 开工：`compass-index.mjs`（拿全局快照）、`compass-survey-stats.mjs`、`compass-new-baseline.mjs`、`compass-new-cut.mjs`。
 - 收工：`baseline-freshness.mjs`、`baseline-drift-check.mjs`、`baseline-guard.mjs --strict`、`compass-baseline-lint.mjs`、`compass-index.mjs --write`。
 - 迁移/分析：`compass-migrate-legacy.mjs`、`codex-thread-export.mjs --analyze-compass`。后者只读读取 Codex thread，写入导出目录，属于独立对话分析入口。
 
