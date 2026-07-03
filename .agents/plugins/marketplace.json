@@ -6,7 +6,7 @@
   "plugins": [
     {
       "name": "compass-workflow",
-      "version": "0.2.18",
+      "version": "0.2.19",
       "source": {
         "source": "local",
         "path": "./plugins/compass-workflow"
