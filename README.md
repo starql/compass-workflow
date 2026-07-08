@@ -450,6 +450,42 @@ git push origin main --tags
 
 不需要重新运行 `pnpm release`，因为版本号、commit、tag 都已经就绪。
 
+### check 失败的恢复
+
+如果第 4 步 `npm run check` 失败，`release.mjs` 会中断，此时**版本号已经更新但尚未 commit**：
+
+```bash
+# 确认当前状态：版本文件已改但无 commit
+git diff --stat
+git status
+```
+
+恢复步骤：
+
+1. **修复 check**：根据失败信息修改对应文件（通常是 `scripts/check.mjs` 中的断言需要适配新内容）
+2. **验证修复**：`npm run check` 确认 55 项全部通过
+3. **手动完成发版**：版本号已更新，直接走 commit + tag + push：
+
+```bash
+git add \
+  package.json \
+  .claude-plugin/marketplace.json \
+  .agents/plugins/marketplace.json \
+  plugins/compass-workflow/.claude-plugin/plugin.json \
+  plugins/compass-workflow/.codex-plugin/plugin.json \
+  plugins/compass-workflow/hooks \
+  plugins/compass-workflow/skills/compass-workflow
+
+# 如果 check 修复涉及其他文件（如 scripts/check.mjs），一并暂存
+git add scripts/check.mjs  # 示例
+
+git commit -m "chore: bump version to X.Y.Z"
+git tag vX.Y.Z
+git push origin main --tags
+```
+
+不需要重新运行 `pnpm release`，因为版本号已经在第一次运行时更新完毕。
+
 ### 手动推送场景
 
 `release.mjs` 的自动推送要求本机已配置 GitHub 访问权限。如果没有配置：
