@@ -5,3 +5,4 @@ pnpm-lock.yaml
 .env.*
 exports/codex-threads/
 .worktrees/
+.superpowers/
