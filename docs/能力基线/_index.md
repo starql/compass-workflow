@@ -14,7 +14,10 @@
 
 | Module | Baseline | Verified | Code Anchor | Drift |
 |---|---|---:|---|---|
-| - | - | - | - | - |
+| skill引擎 | [skill引擎.md](能力基线/skill引擎.md) | 2026-07-08 | 2b7a898 | fresh |
+| 发版系统 | [发版系统.md](能力基线/发版系统.md) | 2026-07-08 | 2b7a898 | fresh |
+| 脚本系统 | [脚本系统.md](能力基线/脚本系统.md) | 2026-07-08 | 2b7a898 | fresh |
+| 质量门禁 | [质量门禁.md](能力基线/质量门禁.md) | 2026-07-08 | 2b7a898 | fresh |
 
 ## Active Slices
 
