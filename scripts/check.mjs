@@ -1377,11 +1377,17 @@ runCheck("init-compass smoke test creates no project hook", () => {
 });
 
 runCheck("baseline guard smoke test exits open on non-compass repo", () => {
-  const result = runBaselineGuard(repoRoot);
-  if (result.status !== 0) {
-    throw new Error(`baseline guard exited ${result.status}: ${result.stderr}`);
+  const root = mkdtempSync(join(tmpdir(), "compass-check-nocompass-"));
+  try {
+    initGitRepo(root);
+    const result = runBaselineGuard(root);
+    if (result.status !== 0) {
+      throw new Error(`baseline guard exited ${result.status}: ${result.stderr}`);
+    }
+    pass("baseline guard smoke test exits open on non-compass repo");
+  } finally {
+    rmSync(root, { recursive: true, force: true });
   }
-  pass("baseline guard smoke test exits open on non-compass repo");
 });
 
 runCheck("baseline guard reports v2 drift", () => {
