@@ -124,6 +124,7 @@ node <skill-dir>/scripts/compass-new-cut.mjs --module <模块> --topic <主题>
 plan 必须包含：
 
 - 顶部 `<!-- baseline-module: <模块> -->`
+- 核心问题（一句话描述当前模块存在的具体问题或差距）
 - 做什么 / 不做什么
 - 技术方案
 - 任务拆分

@@ -75,9 +75,11 @@ const content = `# ${moduleName} - ${topic}
 <!-- created-at: ${date} -->
 <!-- status: active -->
 
+> **核心问题**：
+
 ## 目标
 
-- 
+-
 
 ## 范围
 
