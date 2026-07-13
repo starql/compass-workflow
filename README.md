@@ -39,10 +39,18 @@ claude plugin install compass-workflow@gylc --scope user
 
 安装后重启 Claude Code 或新开会话。
 
-更新：
+更新（两步：先刷新 marketplace 索引，再升级插件）：
 
 ```bash
 claude plugin marketplace update gylc
+claude plugin update compass-workflow@gylc
+```
+
+如果 marketplace 更新失败，移除后重新添加即可重建本地缓存：
+
+```bash
+claude plugin marketplace remove gylc
+claude plugin marketplace add starql/compass-workflow
 claude plugin update compass-workflow@gylc
 ```
 
