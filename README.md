@@ -46,12 +46,12 @@ claude plugin marketplace update gylc
 claude plugin update compass-workflow@gylc
 ```
 
-如果 marketplace 更新失败，移除后重新添加即可重建本地缓存：
+如果 marketplace 更新失败，移除后重新添加（注意：移除 marketplace 会连带卸载插件，所以恢复流程需三步）：
 
 ```bash
 claude plugin marketplace remove gylc
 claude plugin marketplace add starql/compass-workflow
-claude plugin update compass-workflow@gylc
+claude plugin install compass-workflow@gylc --scope user
 ```
 
 ### Codex Plugin
