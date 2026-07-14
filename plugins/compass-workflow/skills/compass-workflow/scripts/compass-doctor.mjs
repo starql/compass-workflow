@@ -134,7 +134,11 @@ if (hasV2) {
     baselineTemplateAliases: ["docs/compass/baselines/_template.md"],
     cutTemplate: "docs/compass/cuts/_模板.md",
     cutTemplateAliases: ["docs/compass/cuts/_template.md"],
+    goalsTemplate: "docs/compass/goals/_模板.md",
+    goalsTemplateAliases: [],
   };
+  layout.goalsDir = "docs/compass/goals";
+  layout.goalsArchiveDir = "docs/compass/goals/archive";
 } else if (hasLegacy) {
   layout = {
     name: "legacy",
@@ -157,17 +161,24 @@ if (hasV2) {
 }
 
 if (layout) {
-  [
+  const requiredDirs = [
     layout.baselineDir,
     layout.cutDir,
     layout.archiveDir,
     layout.surveyDir,
     layout.auditDir,
-  ].forEach(requirePath);
+  ];
+  if (layout.goalsDir) {
+    requiredDirs.push(layout.goalsDir, layout.goalsArchiveDir);
+  }
+  requiredDirs.forEach(requirePath);
   requireAnyPath(layout.indexPath, layout.indexAliases);
   requireAnyPath(layout.workflowPath, layout.workflowAliases);
   requireAnyPath(layout.baselineTemplate, layout.baselineTemplateAliases);
   requireAnyPath(layout.cutTemplate, layout.cutTemplateAliases);
+  if (layout.goalsTemplate) {
+    requireAnyPath(layout.goalsTemplate, layout.goalsTemplateAliases);
+  }
 
   for (const alias of layout.indexAliases) warnLegacyPath(alias, layout.indexPath);
   for (const alias of layout.workflowAliases) warnLegacyPath(alias, layout.workflowPath);
@@ -181,6 +192,19 @@ if (layout) {
       const content = readFileSync(join(root, relative), "utf8");
       for (const meta of ["baseline-paths", "verified-at", "code-anchor"]) {
         if (!content.includes(`${meta}:`)) warnings.push(`${relative} missing ${meta}`);
+      }
+    }
+  }
+
+  if (layout.goalsDir) {
+    const goalsDir = join(root, layout.goalsDir);
+    if (existsSync(goalsDir)) {
+      for (const file of readdirSync(goalsDir).filter((name) => name.endsWith(".md") && !name.startsWith("_"))) {
+        const relative = `${layout.goalsDir}/${file}`;
+        const content = readFileSync(join(root, relative), "utf8");
+        for (const meta of ["goal-id", "based-on-baseline", "status"]) {
+          if (!content.includes(`${meta}:`)) warnings.push(`${relative} missing ${meta}`);
+        }
       }
     }
   }

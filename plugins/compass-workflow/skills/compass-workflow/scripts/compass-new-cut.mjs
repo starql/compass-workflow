@@ -6,9 +6,10 @@ import { join, resolve } from "node:path";
 const args = process.argv.slice(2);
 
 function usage() {
-  console.error(`Usage: node compass-new-cut.mjs [--root <path>] --module <name> --topic <topic> [--date YYYY-MM-DD] [--force]
+  console.error(`Usage: node compass-new-cut.mjs [--root <path>] --module <name> --topic <topic> [--goal <goal-id>] [--date YYYY-MM-DD] [--force]
 
 Creates docs/compass/cuts/<date>-<module>-<topic>.md with a baseline-module marker.
+Optional --goal adds a goal-id marker for linking the cut to a planning goal.
 Uses legacy docs/superpowers/plans/ when docs/能力基线 exists and docs/compass does not.`);
 }
 
@@ -30,6 +31,7 @@ if (hasFlag("--help") || hasFlag("-h")) {
 const root = resolve(readArg("--root") || process.cwd());
 const moduleName = readArg("--module") || readArg("-m");
 const topic = readArg("--topic") || readArg("-t") || "未命名切片";
+const goalId = readArg("--goal") || readArg("-g") || "";
 const date = readArg("--date") || new Date().toISOString().slice(0, 10);
 const force = hasFlag("--force");
 
@@ -71,7 +73,8 @@ mkdirSync(join(root, cutDir), { recursive: true });
 
 const content = `# ${moduleName} - ${topic}
 
-<!-- baseline-module: ${moduleName} -->
+<!-- baseline-module: ${moduleName} -->${goalId ? `
+<!-- goal-id: ${goalId} -->` : ""}
 <!-- created-at: ${date} -->
 <!-- status: active -->
 

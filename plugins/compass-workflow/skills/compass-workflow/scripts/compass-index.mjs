@@ -17,6 +17,8 @@ const layout = hasV2
       baselineDir: "docs/compass/baselines",
       cutDir: "docs/compass/cuts",
       cutArchiveDir: "docs/compass/cuts/archive",
+      goalsDir: "docs/compass/goals",
+      goalsArchiveDir: "docs/compass/goals/archive",
       surveyDir: "docs/compass/surveys",
       auditDir: "docs/compass/audits",
     }
@@ -104,6 +106,36 @@ function planProgress(file) {
   return { file, module, current, next };
 }
 
+function parseGoal(file) {
+  if (!layout.goalsDir) return null;
+  const path = join(layout.goalsDir, file);
+  let content = "";
+  try {
+    content = readFileSync(join(cwd, path), "utf8");
+  } catch {
+    return null;
+  }
+  const isActive = !content.includes("<!-- status: archived -->") && !content.includes("<!-- status: completed -->");
+  const goalId = (content.match(/goal-id:\s*([^>]+?)\s*-->/)?.[1] || "").trim();
+  const baselineId = (content.match(/based-on-baseline:\s*([^>]+?)\s*-->/)?.[1] || "").trim();
+  // Count linked cuts by scanning cuts/ for goal-id markers
+  let cutCount = 0;
+  let completedCuts = 0;
+  try {
+    const cutFiles = readdirSync(join(cwd, layout.cutDir)).filter((f) => f.endsWith(".md") && !f.startsWith("_"));
+    for (const cf of cutFiles) {
+      let cc = "";
+      try { cc = readFileSync(join(cwd, layout.cutDir, cf), "utf8"); } catch { continue; }
+      const gid = (cc.match(/goal-id:\s*([^>]+?)\s*-->/)?.[1] || "").trim();
+      if (gid === goalId) {
+        cutCount++;
+        if (cc.includes("<!-- status: completed -->") || cc.includes("<!-- status: archived -->")) completedCuts++;
+      }
+    }
+  } catch { /* no cuts dir */ }
+  return { file, goalId, baselineId, cutCount, completedCuts, isActive };
+}
+
 function indexLink(path) {
   const prefix = `${layout.root}/`;
   if (path.startsWith(prefix)) return path.slice(prefix.length);
@@ -124,6 +156,9 @@ try {
 const baselines = listMarkdown(layout.baselineDir).map(parseBaseline);
 const activeCuts = listMarkdown(layout.cutDir).filter((f) => f !== "首页.md").map(planProgress);
 const archivedCuts = listMarkdown(layout.cutArchiveDir);
+const goals = layout.goalsDir ? listMarkdown(layout.goalsDir).map(parseGoal).filter(Boolean) : [];
+const activeGoals = goals.filter((g) => g.isActive);
+const archivedGoals = goals.filter((g) => !g.isActive);
 const surveys = listMarkdown(layout.surveyDir).filter((f) => f.includes("survey") || f.includes("选靶"));
 const audits = listMarkdown(layout.auditDir).filter((f) => f.includes("audit") || f.includes("审计"));
 
@@ -135,6 +170,15 @@ const baselineRows = baselines.length
       })
       .join("\n")
   : "| - | - | - | - | - |";
+
+const goalRows = activeGoals.length
+  ? activeGoals
+      .map((g) => {
+        const progress = g.cutCount ? `${g.completedCuts}/${g.cutCount}` : "-";
+        return `| ${g.goalId || "-"} | ${g.baselineId || "-"} | ${progress} | ${g.isActive ? "active" : "done"} |`;
+      })
+      .join("\n")
+  : "";
 
 const cutRows = activeCuts.length
   ? activeCuts
@@ -161,7 +205,13 @@ const content = `# Compass Index
 |---|---|---:|---|---|
 ${baselineRows}
 
-## Active Slices
+${goalRows ? `## Active Goals
+
+| Goal | Baseline | Progress | Status |
+|---|---|---|---|
+${goalRows}
+
+` : ""}## Active Slices
 
 | Module | Slice | Current | Next |
 |---|---|---|---|
@@ -169,7 +219,7 @@ ${cutRows}
 
 ## Snapshots
 
-- Surveys: ${surveys.length} file(s) in \`${layout.surveyDir}/\`
+${layout.goalsDir ? `- Goals: ${activeGoals.length} active, ${archivedGoals.length} archived in \`${layout.goalsDir}/\`\n` : ""}- Surveys: ${surveys.length} file(s) in \`${layout.surveyDir}/\`
 - Audits: ${audits.length} file(s) in \`${layout.auditDir}/\`
 - Archived slices: ${archivedCuts.length} file(s) in \`${layout.cutArchiveDir}/\`
 

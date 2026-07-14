@@ -706,10 +706,12 @@ runCheck("compass doctor classifies legacy v2 entry aliases", () => {
     mkdirSync(join(root, "docs/compass/cuts/archive"), { recursive: true });
     mkdirSync(join(root, "docs/compass/surveys"), { recursive: true });
     mkdirSync(join(root, "docs/compass/audits"), { recursive: true });
+    mkdirSync(join(root, "docs/compass/goals/archive"), { recursive: true });
     writeFileSync(join(root, "docs/compass/index.md"), "# Compass Index\n");
     writeFileSync(join(root, "docs/compass/workflow.md"), "# 旧工作流\n\n3. 改动落地后，必须 `/sync` 回写基线。\n");
     writeFileSync(join(root, "docs/compass/baselines/_template.md"), "> 本模块每次改动落地后，必须 `/sync <模块>` 同步更新本文件。\n");
     writeFileSync(join(root, "docs/compass/cuts/_template.md"), "# cut template\n");
+    writeFileSync(join(root, "docs/compass/goals/_模板.md"), "# goal template\n");
     const result = spawnSync(
       "node",
       ["plugins/compass-workflow/skills/compass-workflow/scripts/compass-doctor.mjs", "--root", root],
@@ -985,6 +987,126 @@ runCheck("compass new-cut creates active cut with module marker", () => {
     rmSync(root, { recursive: true, force: true });
   }
   pass("compass new-cut creates active cut with module marker");
+});
+
+runCheck("compass new-goal creates draft with required metadata", () => {
+  const root = mkdtempSync(join(tmpdir(), "compass-check-new-goal-"));
+  try {
+    execFileSync(
+      "node",
+      ["plugins/compass-workflow/skills/compass-workflow/scripts/init-compass.mjs", "--root", root],
+      { cwd: repoRoot, stdio: "pipe" },
+    );
+    const result = spawnSync(
+      "node",
+      [
+        "plugins/compass-workflow/skills/compass-workflow/scripts/compass-new-goal.mjs",
+        "--root",
+        root,
+        "--module",
+        "支付模块",
+        "--goal",
+        "权限体系",
+        "--baseline",
+        "payments",
+      ],
+      { cwd: repoRoot, encoding: "utf8" },
+    );
+    if (result.status !== 0) throw new Error(`new-goal failed: ${result.stderr || result.stdout}`);
+    const match = result.stdout.match(/Created (.+\.md)/);
+    if (!match) throw new Error(`new-goal did not print created path: ${result.stdout.trim()}`);
+    const content = readFileSync(join(root, match[1]), "utf8");
+    for (const phrase of [
+      "goal-id:",
+      "based-on-baseline: payments",
+      "<!-- module: 支付模块 -->",
+      "<!-- status: active -->",
+      "## 基线差距分析",
+      "## 切片执行记录",
+      "## 验收标准",
+      "## 完成宣告",
+      "规划目标 ≠ 切片目标",
+    ]) {
+      if (!content.includes(phrase)) throw new Error(`goal missing ${phrase}`);
+    }
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+  pass("compass new-goal creates draft with required metadata");
+});
+
+runCheck("compass new-cut with --goal adds goal-id marker", () => {
+  const root = mkdtempSync(join(tmpdir(), "compass-check-new-cut-goal-"));
+  try {
+    execFileSync(
+      "node",
+      ["plugins/compass-workflow/skills/compass-workflow/scripts/init-compass.mjs", "--root", root],
+      { cwd: repoRoot, stdio: "pipe" },
+    );
+    const result = spawnSync(
+      "node",
+      [
+        "plugins/compass-workflow/skills/compass-workflow/scripts/compass-new-cut.mjs",
+        "--root",
+        root,
+        "--module",
+        "支付模块",
+        "--topic",
+        "权限中间件",
+        "--goal",
+        "user-rbac",
+      ],
+      { cwd: repoRoot, encoding: "utf8" },
+    );
+    if (result.status !== 0) throw new Error(`new-cut with goal failed: ${result.stderr || result.stdout}`);
+    const match = result.stdout.match(/Created (.+\.md)/);
+    if (!match) throw new Error(`new-cut did not print created path: ${result.stdout.trim()}`);
+    const content = readFileSync(join(root, match[1]), "utf8");
+    if (!content.includes("<!-- goal-id: user-rbac -->")) {
+      throw new Error("cut with --goal is missing goal-id marker");
+    }
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+  pass("compass new-cut with --goal adds goal-id marker");
+});
+
+runCheck("compass doctor checks goals directory and metadata", () => {
+  const root = mkdtempSync(join(tmpdir(), "compass-check-doctor-goals-"));
+  try {
+    execFileSync(
+      "node",
+      ["plugins/compass-workflow/skills/compass-workflow/scripts/init-compass.mjs", "--root", root],
+      { cwd: repoRoot, stdio: "pipe" },
+    );
+    mkdirSync(join(root, "docs/compass/goals"), { recursive: true });
+    writeFileSync(
+      join(root, "docs/compass/goals/test-goal.md"),
+      "# 规划目标：test\n<!-- goal-id: test -->\n<!-- based-on-baseline: test-baseline -->\n<!-- status: active -->\n",
+    );
+    const result = spawnSync(
+      "node",
+      ["plugins/compass-workflow/skills/compass-workflow/scripts/compass-doctor.mjs", "--root", root],
+      { cwd: repoRoot, encoding: "utf8" },
+    );
+    if (result.status !== 0) throw new Error(`doctor should pass with valid goal: ${result.stdout || result.stderr}`);
+    // Now test with missing metadata
+    writeFileSync(
+      join(root, "docs/compass/goals/incomplete.md"),
+      "# 规划目标：incomplete\n",
+    );
+    const result2 = spawnSync(
+      "node",
+      ["plugins/compass-workflow/skills/compass-workflow/scripts/compass-doctor.mjs", "--root", root],
+      { cwd: repoRoot, encoding: "utf8" },
+    );
+    if (!result2.stdout.includes("missing goal-id") && !result2.stdout.includes("missing based-on-baseline")) {
+      throw new Error(`doctor should warn about incomplete goal metadata: ${result2.stdout.trim()}`);
+    }
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+  pass("compass doctor checks goals directory and metadata");
 });
 
 runCheck("compass new-baseline creates draft with required metadata", () => {

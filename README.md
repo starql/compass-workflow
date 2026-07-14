@@ -19,16 +19,17 @@
 | 探查 | 陌生或高风险项目的模块扫描，产出模块报告和第一份基线建议 |
 | 基线 | 建立/更新模块当前实现状态（以代码为唯一依据） |
 | 切片 | 从基线差距/债务划出一个可控变更单元，写带验收清单的实施 plan |
+| 规划目标 | 建立跨切片的长期目标，串联基线差距、切片序列和完成标准 |
 | 同步 | 改变基线断言后回写基线并归档切片 plan |
 | 审计 | 只读核对基线断言 vs 代码状态，产出一致性报告 |
 
 一句话区分：
 
-> 基线 = 当前地图，切片 = 可控变更单元，同步 = 施工后更新地图，审计 = 检查地图有没有过期，探查 = 迷路时先看全局。
+> 基线 = 当前地图，切片 = 可控变更单元，规划目标 = 长期路线图，同步 = 施工后更新地图，审计 = 检查地图有没有过期，探查 = 迷路时先看全局。
 
 ## 安装
 
-罗盘建议作为插件安装到日常使用的 agent 环境里。项目级采用通过 `init-compass` 按项目决定。
+罗盘建议作为插件安装到日常使用的 agent 环境里。支持 Claude Code、Grok Build、Codex 三端。项目级采用通过 `init-compass` 按项目决定。
 
 ### Claude Code Plugin
 
@@ -53,6 +54,50 @@ claude plugin marketplace remove gylc
 claude plugin marketplace add starql/compass-workflow
 claude plugin install compass-workflow@gylc --scope user
 ```
+
+### Grok Build Plugin
+
+Grok Build（`grok` CLI）原生兼容 Claude Code 的插件生态，包括 skills、CLAUDE.md 和 marketplace。
+
+先安装 Grok Build：
+
+```bash
+curl -fsSL https://x.ai/cli/install.sh | bash
+grok login
+```
+
+如果通过代理访问，设置环境变量：
+
+```bash
+export http_proxy=http://127.0.0.1:7890
+export https_proxy=http://127.0.0.1:7890
+```
+
+安装罗盘插件：
+
+```bash
+grok plugin marketplace add starql/compass-workflow
+grok plugin install compass-workflow@gylc
+```
+
+安装后重启 Grok Build 或新开会话。
+
+更新（两步）：
+
+```bash
+grok plugin marketplace update
+grok plugin update compass-workflow@gylc
+```
+
+如果 marketplace 更新失败，移除后重新添加：
+
+```bash
+grok plugin marketplace remove starql/compass-workflow
+grok plugin marketplace add starql/compass-workflow
+grok plugin install compass-workflow@gylc
+```
+
+Grok Build 与 Claude Code/Codex 共用 `AGENTS.md` 和 `CLAUDE.md`，初始化后的项目结构无需额外配置即可在三端使用。
 
 ### Codex Plugin
 
@@ -131,8 +176,9 @@ node plugins/compass-workflow/skills/compass-workflow/scripts/init-compass.mjs -
 | 入口 | 什么时候说 | 条件执行边界 |
 |---|---|---|
 | 罗盘接入 | 初始化、升级、体检罗盘 | 先检测项目状态；健康则只汇报，缺失或旧规则才 init / upgrade / doctor |
-| 罗盘开工 | 准备修改复杂模块或模糊需求 | 先读基线；若发现 active cut，先给推荐继续项；范围不清才探查，没有可信基线才新建，复杂变更才写切片 |
+| 罗盘开工 | 准备修改复杂模块或模糊需求 | 先读基线；若发现活跃目标，先读目标对齐全局进度；若发现 active cut，先给推荐继续项；范围不清才探查，没有可信基线才新建，复杂变更才写切片 |
 | 罗盘收工 | 实现后判断同步、验证和提交 | 先看 diff；改变基线断言才同步，小改可跳过或延迟；边界清楚时自动 commit |
+| 罗盘目标 | 创建/查看长期规划目标 | 创建跨切片的追踪链，串联基线差距和完成标准 |
 | 对话分析 | 导出 Codex 会话并分析罗盘使用 | 独立自然语言触发，只读导出和分析，不参与日常开工/收工 |
 
 这些入口是给用户降心智的说法，不废弃原来的自然语言触发方式。你仍然可以直接说“给 <模块> 建立能力基线”“审计 <模块> 的基线”“导出这些 Codex 会话并分析罗盘使用情况”。
@@ -186,8 +232,10 @@ baseline 最重要的规则：**只写当前实现状态，不写「想变成什
 | 目录 | 性质 | 过期是否正常 |
 |---|---|---|
 | `baselines/` | 当前实现状态 | ❌ 过期是问题 |
+| `goals/` | 跨切片长期目标 | 应推进或归档 |
 | `cuts/` | 进行中意图 | 应推进或归档 |
 | `cuts/archive/` | 历史意图 | ✅ 允许过期 |
+| `goals/archive/` | 已完成/废弃目标 | ✅ 允许过期 |
 | `surveys/` | 日期快照 | ✅ 允许过期 |
 | `audits/` | 日期验证快照 | ✅ 允许过期 |
 
@@ -227,6 +275,9 @@ docs/compass/
 ├── 工作流.md                 # 本项目内的罗盘说明
 ├── baselines/               # 当前实现状态，不能随便过期
 │   └── _模板.md
+├── goals/                   # 规划目标，跨切片长期追踪链
+│   ├── _模板.md
+│   └── archive/             # 已完成/废弃目标
 ├── cuts/                    # 进行中的切片 plan
 │   ├── _模板.md
 │   └── archive/             # 已完成切片
@@ -241,6 +292,7 @@ scripts/compass/
 ├── compass-baseline-lint.mjs # 检查基线是否足够具体、可审计
 ├── compass-new-baseline.mjs # 创建基线草稿
 ├── compass-new-cut.mjs      # 创建切片草稿
+├── compass-new-goal.mjs     # 创建规划目标草稿
 ├── compass-survey-stats.mjs # 给探查提供客观统计
 └── compass-migrate-legacy.mjs # legacy 布局迁移到 v2
 ```
@@ -335,8 +387,9 @@ AI 跑 `node scripts/compass/baseline-drift-check.mjs`，告诉你哪些 fresh�
 |---|---|---|
 | Claude Code | 插件 skill、脚本、Stop hook | 对话收尾自动跑 `baseline-guard.mjs` 提醒漏同步 |
 | Codex | 插件 skill、脚本、默认 prompt | 当前不依赖 Stop hook，agent 按需主动跑脚本 |
+| Grok Build | 插件 skill、脚本、兼容 CLAUDE.md | 原生兼容 Claude Code hook，可与 Claude Code 共用同一 Stop hook |
 
-换句话说，Claude Code 多了一个自动兜底提醒；Codex 侧的可靠性主要来自 skill 规则和显式脚本调用。
+换句话说，Claude Code 和 Grok Build 共享 hook 兜底；Codex 侧的可靠性主要来自 skill 规则和显式脚本调用。
 
 ## 新人最短上手路径
 
@@ -352,6 +405,7 @@ AI 跑 `node scripts/compass/baseline-drift-check.mjs`，告诉你哪些 fresh�
 ```text
 基线 = 当前地图
 切片 = 可控变更单元
+规划目标 = 长期路线图
 同步 = 地形真的变了再更新地图
 审计 = 检查地图有没有过期
 探查 = 迷路时先看全局
@@ -365,6 +419,7 @@ AI 跑 `node scripts/compass/baseline-drift-check.mjs`，告诉你哪些 fresh�
 | 准备改复杂已有模块，但不知道现状 | 罗盘基线 |
 | 项目很陌生，不知道先管哪个模块 | 罗盘探查 |
 | 从基线里挑一个小重构 / 小修复单元 | 罗盘切片 |
+| 商量了较大规划方案，需要跨多个切片分步完成 | 罗盘目标 |
 | 模糊的新功能想法，需要聊清楚 | Superpowers brainstorming |
 | 已有 spec，需要详细实施步骤 | Superpowers writing-plans |
 | 改 API contract / 数据模型 / 跨模块行为 | 基线 + Superpowers + 切片 |
@@ -389,6 +444,7 @@ AI 跑 `node scripts/compass/baseline-drift-check.mjs`，告诉你哪些 fresh�
 | `compass-baseline-lint.mjs` | 基线质量检查 | 写完/同步基线后，检查元数据、占位符、核心章节和可测行为契约 | `用罗盘检查这个项目的基线质量` / `用罗盘 lint 一下基线` |
 | `compass-new-baseline.mjs` | 创建基线草稿 | 建新模块基线时，自动补元数据占位 | `给 <模块> 建立能力基线` |
 | `compass-new-cut.mjs` | 创建切片草稿 | 写新切片时，避免手写模板漏元数据 | `给 <模块> 写一个切片，主题是 <主题>` |
+| `compass-new-goal.mjs` | 创建规划目标草稿 | 写新规划目标时，补 goal-id、based-on-baseline 等元数据 | `给 <模块> 创建目标 <目标名>` |
 | `compass-survey-stats.mjs` | 探查统计 | 探查前收集文件数、行数、churn、测试和巨石文件 | `用罗盘探查这个项目` |
 | `compass-project-rules.mjs` | 补项目规则候选事实 | 初始化/升级后，基于本地文件填充 `AGENTS.md` 的项目规则候选区块 | `罗盘补项目规则` |
 | `compass-migrate-legacy.mjs` | 旧布局迁移 | 从 `docs/能力基线` / `docs/superpowers/plans` 迁到 `docs/compass` | `把旧罗盘布局迁移到 v2` |
@@ -534,6 +590,10 @@ open https://github.com/starql/compass-workflow/releases
 # Claude Code
 claude plugin marketplace update gylc
 claude plugin update compass-workflow@gylc
+
+# Grok Build
+grok plugin marketplace update
+grok plugin update compass-workflow@gylc
 
 # Codex
 codex plugin marketplace upgrade gylc

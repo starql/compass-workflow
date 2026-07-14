@@ -1,6 +1,6 @@
 ---
 name: compass-workflow
-description: 当用户提到罗盘、罗盘接入、罗盘开工、罗盘收工、对话分析、compass workflow、能力基线、baseline、切片、slice、cut、sync、survey、audit、基线质量、baseline lint、可审计，或要初始化、维护、审计长期 AI 编码项目的模块实现状态时使用。
+description: 当用户提到罗盘、罗盘接入、罗盘开工、罗盘收工、罗盘目标、对话分析、compass workflow、能力基线、baseline、切片、slice、cut、sync、survey、audit、规划目标、goal、基线质量、baseline lint、可审计，或要初始化、维护、审计长期 AI 编码项目的模块实现状态时使用。
 metadata:
   short-description: 为长期 AI 编码项目维护模块状态与变更切片
 ---
@@ -13,6 +13,7 @@ metadata:
 
 - **基线**：模块当前实现状态，代码是唯一依据。
 - **切片**：一次从复杂模块中划出的可控变更单元，只记录范围、非范围、实施步骤和验收。
+- **规划目标**：跨切片的长期追踪链，记录基线差距 → 切片序列 → 完成标准。规划目标（Goal）≠ 切片目标（切片模板的 `## 目标（一句话）` 段），前者是长期意图，后者是单次变更的局部产出描述。允许搁置和过期。
 - **切片审阅**：切片 plan 生成后，自动启动轻量审阅子代理交叉验证基线和项目文档，阻塞实施直到通过。
 - **实施审阅**：代码改动完成后，自动启动轻量审阅子代理对照切片 plan 做合规检查，阻塞同步直到通过。
 - **同步**：当实现改变基线断言时回写基线并归档切片 plan；小改可跳过或延迟同步。
@@ -25,7 +26,7 @@ metadata:
 
 工作区干净不等于提交边界干净：commit 前如果存在多主题未提交改动，先按文件和主题列出将提交内容；包含非本轮任务内容时，先确认一起提交还是拆分提交。
 
-语义化入口：用户说“罗盘接入”时处理初始化、升级、doctor 体检；说”罗盘开工”时先跑 index 拿快照、定向读目标基线，若发现 active cut 先给推荐继续项，条件执行探查、建基线或切片；说“罗盘收工”时先看 diff，改变基线断言才同步，小改可跳过，同步判断和最小相关验证完成后，若改动属于本轮单一主题且提交边界清楚，自动 commit；若存在多主题、非本轮改动、验证失败或同步未完成，先汇报并等待确认；说“用罗盘升级旧基线结构”时先创建旧基线升级切片，确认后再改已有基线；说“对话分析”时独立运行 Codex 会话导出和罗盘使用分析。保留旧自然语言触发，不要求用户改说法。
+语义化入口：用户说”罗盘接入”时处理初始化、升级、doctor 体检；说”罗盘开工”时先跑 index 拿快照、读活跃目标、定向读目标基线，若发现 active cut 先给推荐继续项，条件执行探查、建基线或切片；说”罗盘收工”时先看 diff，改变基线断言才同步，小改可跳过，同步判断和最小相关验证完成后，若改动属于本轮单一主题且提交边界清楚，自动 commit；若存在多主题、非本轮改动、验证失败或同步未完成，先汇报并等待确认；说”罗盘目标”或”给 <模块> 创建目标 <目标名>”时创建/查看规划目标；说”用罗盘升级旧基线结构”时先创建旧基线升级切片，确认后再改已有基线；说”对话分析”时独立运行 Codex 会话导出和罗盘使用分析。保留旧自然语言触发，不要求用户改说法。
 
 罗盘只管理目标仓库内的当前方案、基线和切片；不默认检索、迁移或归档仓库外的历史草稿。
 
@@ -33,16 +34,17 @@ metadata:
 
 触发本 skill 后，只检测目标仓库的罗盘文件布局，不要逐个读 `baselines/` 和 `cuts/` 全文：
 
-- `AGENTS.md`、`docs/compass/index.md`、`docs/compass/baselines/`、`docs/compass/cuts/`
+- `AGENTS.md`、`docs/compass/index.md`、`docs/compass/baselines/`、`docs/compass/cuts/`、`docs/compass/goals/`
 - legacy：`docs/能力基线/`、`.claude/commands/{survey,baseline,cut,sync,audit}.md`
 
 ### 罗盘开工读取路径
 
-说"罗盘开工"时按三步定向读取，条件执行探查、建基线或切片，避免全局扫描又漏掉 active cut：
+说"罗盘开工"时按四步定向读取，条件执行探查、建基线或切片，避免全局扫描又漏掉 active cut：
 
-1. **拿全局快照**：跑 `node <skill-dir>/scripts/compass-index.mjs`（不带 `--write`，只输出 stdout）。一次拿到模块清单、各基线 drift、所有 active cut 的 `Current`/`Next`。这是开工唯一的全局读取，不要再去逐个读 `baselines/` 或 `cuts/` 全文。
-2. **定位并读目标基线**：从用户消息确认这次要改哪个模块，只读那一个基线全文。没有可信基线且马上要改非平凡模块时，才走"基线"动作新建。
-3. **给推荐继续项**：若快照显示目标模块有 active cut，读它的 `Current`/`Next`，按最近更新、状态和当前目标给一个推荐继续项，说明可改选其他任务，不要只要求用户重新指定。
+1. **拿全局快照**：跑 `node <skill-dir>/scripts/compass-index.mjs`（不带 `--write`，只输出 stdout）。一次拿到模块清单、各基线 drift、所有 active cut 的 `Current`/`Next`、所有活跃目标的进度。这是开工唯一的全局读取，不要再去逐个读 `baselines/` 或 `cuts/` 全文。
+2. **读活跃目标**：若快照显示存在活跃的规划目标，且本次要改的模块有关联目标，读目标文档全文，展示全局进度和切片序列，帮助用户对齐大方向。
+3. **定位并读目标基线**：从用户消息确认这次要改哪个模块，只读那一个基线全文。没有可信基线且马上要改非平凡模块时，才走"基线"动作新建。
+4. **给推荐继续项**：若快照显示目标模块有 active cut，读它的 `Current`/`Next`，按最近更新、状态和当前目标给一个推荐继续项，说明可改选其他任务，不要只要求用户重新指定。若目标无 active cut 且验收标准未达成，建议基于当前基线创建下一个切片。
 
 若项目已有本地规则或命令，优先遵守项目文件。若本 skill 与 `AGENTS.md` 冲突，以目标项目的 `AGENTS.md` 为准。
 
@@ -54,6 +56,7 @@ metadata:
 - 准备修改已有复杂模块，但不确定当前实现行为。
 - 变更跨文件、数据模型、接口 contract、路由、权限、持久化或跨模块行为。
 - 用户询问 baseline、切片、slice、cut、sync、survey、audit、文档漂移、基线是否过期、基线质量、baseline lint、基线是否可审计。
+- 和 AI 商量了较大规划方案，需要跨多个切片分步完成，创建规划目标追踪全局进度。
 
 不要使用罗盘：
 
@@ -290,6 +293,8 @@ plan 必须包含：
 
 若有代码 commit，`code-anchor` 指向代码 commit，不是文档 sync commit。
 
+若同步的切片关联了规划目标（`goal-id` 元数据），同步后额外检查目标验收标准是否全部满足。全部满足则提示宣告完成并建议归档目标；未满足且目标无其他 active cut 时，建议基于当前基线创建下一个切片。
+
 ### 审计
 
 只读核对基线断言和代码状态。不要改代码，不要改基线。
@@ -308,6 +313,33 @@ node <skill-dir>/scripts/baseline-drift-check.mjs
 
 输出每条断言的状态：一致、存疑、不一致，并附代码证据。
 
+### 规划目标
+
+建立或更新跨切片的长期目标文档，把基线差距、切片序列和完成标准串成一条追踪链。
+
+**何时使用**：和 AI 商量了较大规划方案，需要跨多个切片分步完成时。一个模块可以有多个目标，一个切片只关联一个目标。
+
+**创建目标**：优先用脚本创建草稿：
+
+```bash
+node <skill-dir>/scripts/compass-new-goal.mjs --module <模块> --goal <目标名> --baseline <baseline-id>
+```
+
+目标文档必须包含：
+
+- 元数据：`goal-id`、`based-on-baseline`（用 baseline-id，非文件名）、`status`
+- 基线差距分析：当前基线记录什么，目标状态是什么
+- 切片执行记录（生长式）：只需写第一个切片，后续按实际补充
+- 验收标准（目标级）：整个目标达成的最终验证条件
+- 不在此目标范围：防止 scope creep
+- 完成宣告条件
+
+**切片序列生长规则**：目标创建时只需确定第一个切片。前一个切片完成后，基于新基线确定下一个切片的具体范围，追加到目标文档的切片执行记录中。不做提前计划所有切片。
+
+**完成门控**：每次切片同步后，检查目标验收标准是否全部满足。若全部满足，提示用户宣告目标完成并将目标文件移至 `goals/archive/`。若有验收标准未达成且无 active cut，建议创建下一个切片。
+
+**开工联动**：开工时若发现活跃目标，先读目标文档展示全局进度。目标无 active cut 且验收未达成时，建议基于当前基线创建下一个切片。
+
 ## 脚本
 
 所有脚本位于本 SKILL.md 所在目录的 `scripts/` 子目录下。下文 `<skill-dir>` 均指此目录。
@@ -315,7 +347,7 @@ node <skill-dir>/scripts/baseline-drift-check.mjs
 `init-compass.mjs` / `compass-upgrade.mjs` 会维护 `AGENTS.md` 的 `compass-agent-workflow` 标准区块，名称是“罗盘自动调用流程”，只写语义入口、任务分级、罗盘边界、sync 判断、收工自动 commit 和 `sync 状态 / commit 状态 / 后续动作` 收尾汇报；项目事实规则留在其他章节。
 若缺少 `## 项目规则`，初始化和升级会追加通用骨架且不覆盖已有项目规则；骨架含项目概览、常用命令、验证策略、外部服务与密钥、模块与基线映射、业务术语、禁止事项、提交与工作区；用户说“罗盘补项目规则”时运行 `compass-project-rules.mjs`，根据 `package.json`、README、罗盘首页和 baselines 生成标注 `已验证`、`推断`、`待确认` 的候选事实，只更新自动候选区块。
 - 接入/升级：`init-compass.mjs`、`compass-upgrade.mjs`、`compass-doctor.mjs`、`compass-project-rules.mjs`；处理 legacy v2 兼容入口和项目事实候选补全。
-- 开工：`compass-index.mjs`（拿全局快照）、`compass-survey-stats.mjs`、`compass-new-baseline.mjs`、`compass-new-cut.mjs`。
+- 开工：`compass-index.mjs`（拿全局快照）、`compass-survey-stats.mjs`、`compass-new-baseline.mjs`、`compass-new-cut.mjs`、`compass-new-goal.mjs`。
 - 收工：`baseline-freshness.mjs`、`baseline-drift-check.mjs`、`baseline-guard.mjs --strict`、`compass-baseline-lint.mjs`、`compass-index.mjs --write`。
 - 迁移/分析：`compass-migrate-legacy.mjs`、`codex-thread-export.mjs --analyze-compass`。后者只读读取 Codex thread，写入导出目录，属于独立对话分析入口。
 
@@ -323,7 +355,7 @@ node <skill-dir>/scripts/baseline-drift-check.mjs
 
 自动更新 Compass 插件只更新插件包本身，不会自动改写项目规则；刷新项目 `AGENTS.md`、模板和 workflow 仍需运行 `compass-upgrade.mjs --root <project>` 或自然语言触发“罗盘升级这个项目”。
 
-自然语言触发：用户说”检查基线质量 / 用罗盘 lint 一下基线 / 看看基线是否可审计”时跑 `compass-baseline-lint.mjs`；说”检查罗盘健康度”时跑 `compass-doctor.mjs`；说”哪些基线过期 / 哪些基线还能信”时跑 `baseline-drift-check.mjs`；说”提交/发版前强检查基线同步”时跑 `baseline-guard.mjs --strict`；说”升级罗盘/更新项目规则”时跑 `compass-upgrade.mjs`；说“用罗盘升级旧基线结构”时先用 `compass-new-cut.mjs` 创建旧基线升级切片，等用户确认后再改已有基线；说”罗盘补项目规则 / 根据当前项目补 AGENTS.md 项目事实”时跑 `compass-project-rules.mjs`；说”导出/拉取 Codex 对话并分析罗盘使用”时跑 `codex-thread-export.mjs --analyze-compass`。这层依赖 skill / agent prompt 遵守，没有独立确定性 router。
+自然语言触发：用户说”检查基线质量 / 用罗盘 lint 一下基线 / 看看基线是否可审计”时跑 `compass-baseline-lint.mjs`；说”检查罗盘健康度”时跑 `compass-doctor.mjs`；说”哪些基线过期 / 哪些基线还能信”时跑 `baseline-drift-check.mjs`；说”提交/发版前强检查基线同步”时跑 `baseline-guard.mjs --strict`；说”升级罗盘/更新项目规则”时跑 `compass-upgrade.mjs`；说”用罗盘升级旧基线结构”时先用 `compass-new-cut.mjs` 创建旧基线升级切片，等用户确认后再改已有基线；说”罗盘补项目规则 / 根据当前项目补 AGENTS.md 项目事实”时跑 `compass-project-rules.mjs`；说”导出/拉取 Codex 对话并分析罗盘使用”时跑 `codex-thread-export.mjs --analyze-compass`；说”罗盘目标 / 给 <模块> 创建目标 <目标名>”时触发规划目标相关动作。这层依赖 skill / agent prompt 遵守，没有独立确定性 router。
 
 ## Hook
 
@@ -340,5 +372,5 @@ node <skill-dir>/scripts/baseline-drift-check.mjs
 
 ## References
 
-- `references/workflow.md`：完整方法论、基线有效性、生命周期、提交规则；`references/templates.md`：首页、基线、切片模板；`references/migration-guide.md`：目标项目接入和 legacy 布局迁移。
+- `references/workflow.md`：完整方法论、基线有效性、生命周期、提交规则；`references/templates.md`：首页、基线、切片、规划目标模板；`references/migration-guide.md`：目标项目接入和 legacy 布局迁移。
 - 用户想了解插件本身或入门教程时，读仓库根目录 `README.md`，不要从 skill references 读取长篇介绍。

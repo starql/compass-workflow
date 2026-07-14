@@ -89,12 +89,15 @@ const layout = legacyLayout
       baselineDir: "docs/compass/baselines",
       cutDir: "docs/compass/cuts",
       cutArchiveDir: "docs/compass/cuts/archive",
+      goalsDir: "docs/compass/goals",
+      goalsArchiveDir: "docs/compass/goals/archive",
       surveyDir: "docs/compass/surveys",
       auditDir: "docs/compass/audits",
       workflowPath: "docs/compass/工作流.md",
       indexPath: "docs/compass/首页.md",
       baselineRef: "docs/compass/baselines/<module>.md",
       cutRef: "docs/compass/cuts/",
+      goalsRef: "docs/compass/goals/",
     };
 
 function ensureDir(path) {
@@ -246,6 +249,44 @@ const planTemplate = `# <模块> <切片主题>
 1. …
 `;
 
+const goalTemplate = `# 规划目标：<目标名>
+
+<!-- goal-id: <稳定英文标识> -->
+<!-- based-on-baseline: <对应基线的 baseline-id> -->
+<!-- module: <关联模块名> -->
+<!-- created: <YYYY-MM-DD> -->
+<!-- status: active -->
+
+> 规划目标 ≠ 切片目标（\`## 目标（一句话）\`）。规划目标是跨切片的长期追踪链，记录基线差距 → 切片序列 → 完成标准；切片目标是单次变更的局部产出描述。
+
+## 基线差距分析
+
+当前基线（baseline-id: <xxx>）记录：<现状>。
+目标状态：<期望>。
+
+## 切片执行记录
+
+| # | 切片 | 状态 | 完成后基线变化 |
+|---|---|---|---|
+| 1 | <切片主题> | ⏳ 待开始 | - |
+
+## 验收标准
+
+**正常路径：**
+- 当 ... → 应 ...
+
+**边界：**
+- 当 ... → 应 ...
+
+## 不在此目标范围
+
+- ... —— 独立目标
+
+## 完成宣告
+
+当上述切片全部完成且验收标准全部满足时，此目标完成。将本文件移至 \`${layout.goalsArchiveDir || "docs/compass/goals/archive/"}\`。
+`;
+
 const workflowDoc = `# 能力基线工作流
 
 > 罗盘工作流用于长项目 AI 协作：给已有模块维护当前实现状态档案，避免跨会话失忆和文档漂移。
@@ -254,6 +295,7 @@ const workflowDoc = `# 能力基线工作流
 
 - 能力基线：记录模块当前实现状态，放在 \`${layout.baselineRef}\`。
 - 切片 plan：记录这次划出的可控变更单元，放在 \`${layout.cutRef}\`。
+- 规划目标：记录跨切片的长期目标，串联基线差距、切片序列和完成标准，放在 \`${layout.goalsRef || "docs/compass/goals/"}\`。规划目标 ≠ 切片目标（切片模板的 \`## 目标（一句话）\` 段），前者是跨切片的长期追踪链，后者是单次变更的局部产出描述。
 - Audit：只读核对基线是否仍可信。
 - Sync：改变基线断言后把新的代码状态回写基线；小改可跳过或延迟同步。
 
@@ -294,6 +336,7 @@ ${legacyLayout ? `- 基线：\`docs/能力基线/\`
 - 归档 plan：\`docs/compass/cuts/archive/\`
 - 模块扫描报告：\`docs/compass/surveys/\`
 - audit 报告：\`docs/compass/audits/\`
+- 规划目标：\`${layout.goalsRef || "docs/compass/goals/"}\`
 - 脚本：由罗盘插件提供`}
 
 ## 动作语义
@@ -305,6 +348,7 @@ ${legacyLayout ? `- 基线：\`docs/能力基线/\`
 | 切片 | 从基线差距/债务划出一个可控变更单元，写带验收的 plan |
 | 罗盘同步 <模块> 基线 | 改变基线断言后回写基线并归档 plan |
 | 审计 | 只读核对基线断言 vs 代码状态 |
+| 规划目标 | 建立/更新长期目标，串联基线差距、切片序列和完成标准 |
 
 ## 三条铁律
 
@@ -337,10 +381,11 @@ const agentWorkflowSection = `<!-- compass-agent-workflow:start -->
 ### 语义化入口
 
 - 罗盘接入：初始化、升级、doctor 体检；先检测项目状态，健康只汇报，缺失或旧规则才修改。
-- 罗盘开工：修改前理解现状和边界；先跑 compass-index.mjs 拿全局快照，再定向读目标模块基线，若该模块有 active cut 先给推荐继续项，条件执行探查、建基线或切片。
+- 罗盘开工：修改前理解现状和边界；先跑 compass-index.mjs 拿全局快照，若存在活跃的规划目标先读目标文档对齐全局进度，再定向读目标模块基线，若该模块有 active cut 先给推荐继续项，条件执行探查、建基线或切片。
 - 罗盘收工：实现后判断同步、验证和提交；先看 diff，改变基线断言才同步，小改可跳过或延迟；同步判断和最小相关验证完成后，若改动属于本轮单一主题且提交边界清楚，自动 commit；若存在多主题、非本轮改动、验证失败或同步未完成，先汇报并等待确认。
 - 旧基线结构升级：罗盘医生发现旧版结构后，用户确认“用罗盘升级旧基线结构”才执行；先创建升级切片，确认后再改已有基线。
 - 对话分析：独立自然语言触发，只读导出 Codex 会话并分析罗盘使用，不参与日常开工/收工。
+- 罗盘目标：创建/查看长期规划目标，串联基线差距、切片序列和完成标准。
 
 ### 任务分级
 
@@ -348,6 +393,7 @@ const agentWorkflowSection = `<!-- compass-agent-workflow:start -->
 2. **先读基线**：已有复杂模块的小范围行为修正，先读对应能力基线再改。
 3. **先写切片**：跨多文件、改 contract、数据模型、路由、权限、持久化、核心流程或跨模块行为，先写切片 plan，经用户确认后实施。
 4. **先建基线**：模块现实不清、没有可信基线，且马上要改非平凡模块时，先建立基线。
+5. **先读目标**：罗盘开工时若存在活跃的规划目标，先读目标文档对齐全局进度，再决定下一步动作。
 
 ### 执行原则
 
@@ -362,6 +408,7 @@ const agentWorkflowSection = `<!-- compass-agent-workflow:start -->
 
 - baseline 记录当前实现状态，不记录愿望。
 - cut 记录本次变更意图和验收，不改 baseline。
+- goal 记录跨切片的长期目标，串联基线差距、切片序列和完成标准；允许搁置和过期。
 - audit / doctor 是只读检查，不修改项目文件。
 - sync / upgrade 会修改文件：sync 回写模块基线，upgrade 刷新项目罗盘规则和模板。
 
@@ -534,6 +581,11 @@ for (const dir of [
   if (ensureDir(join(cwd, dir))) created.push(dir);
 }
 
+if (layout.goalsDir) {
+  if (ensureDir(join(cwd, layout.goalsDir))) created.push(layout.goalsDir);
+  if (ensureDir(join(cwd, layout.goalsArchiveDir))) created.push(layout.goalsArchiveDir);
+}
+
 if (writeIfMissing(join(cwd, layout.baselineDir, "_模板.md"), baselineTemplate)) {
   created.push(`${layout.baselineDir}/_模板.md`);
 }
@@ -542,6 +594,9 @@ if (legacyLayout && writeIfMissing(join(cwd, layout.baselineDir, "_模板.md"), 
 }
 if (writeIfMissing(join(cwd, layout.cutDir, "_模板.md"), planTemplate)) {
   created.push(`${layout.cutDir}/_模板.md`);
+}
+if (layout.goalsDir && writeIfMissing(join(cwd, layout.goalsDir, "_模板.md"), goalTemplate)) {
+  created.push(`${layout.goalsDir}/_模板.md`);
 }
 if (writeIfMissing(join(cwd, layout.workflowPath), workflowDoc)) {
   created.push(layout.workflowPath);
