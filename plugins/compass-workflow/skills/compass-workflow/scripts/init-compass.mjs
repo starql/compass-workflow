@@ -4,7 +4,7 @@
 // section, and does not overwrite existing project truth files.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
-const VERSION = "0.3.1";
+const VERSION = "0.4.0";
 
 function usage() {
   return `Usage: node init-compass.mjs [--root <path>] [--force] [--claude-link] [--legacy-layout] [--version]
