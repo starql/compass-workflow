@@ -77,24 +77,24 @@ export https_proxy=http://127.0.0.1:7890
 
 ```bash
 grok plugin marketplace add starql/compass-workflow
-grok plugin install compass-workflow@gylc
+grok plugin install starql/compass-workflow#plugins/compass-workflow --trust
 ```
 
 安装后重启 Grok Build 或新开会话。
 
-更新（两步）：
+更新（两步：先刷新 marketplace 索引，再升级插件）：
 
 ```bash
-grok plugin marketplace update
-grok plugin update compass-workflow@gylc
+grok plugin marketplace update gylc
+grok plugin update compass-workflow
 ```
 
 如果 marketplace 更新失败，移除后重新添加：
 
 ```bash
-grok plugin marketplace remove starql/compass-workflow
+grok plugin marketplace remove gylc
 grok plugin marketplace add starql/compass-workflow
-grok plugin install compass-workflow@gylc
+grok plugin install starql/compass-workflow#plugins/compass-workflow --trust
 ```
 
 Grok Build 与 Claude Code/Codex 共用 `AGENTS.md` 和 `CLAUDE.md`，初始化后的项目结构无需额外配置即可在三端使用。
@@ -592,8 +592,8 @@ claude plugin marketplace update gylc
 claude plugin update compass-workflow@gylc
 
 # Grok Build
-grok plugin marketplace update
-grok plugin update compass-workflow@gylc
+grok plugin marketplace update gylc
+grok plugin update compass-workflow
 
 # Codex
 codex plugin marketplace upgrade gylc
