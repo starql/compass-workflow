@@ -3,9 +3,15 @@
 // Supports v2 layout (docs/compass) and legacy layout (docs/能力基线 + docs/superpowers/plans).
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { execSync } from "node:child_process";
-import { dirname, join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 
-const cwd = process.cwd();
+function readArg(name) {
+  const index = process.argv.indexOf(name);
+  if (index === -1) return null;
+  return process.argv[index + 1] || null;
+}
+
+const cwd = resolve(readArg("--root") || process.cwd());
 const explicitWrite = process.argv.includes("--write");
 
 const hasV2 = existsSync(join(cwd, "docs/compass"));
@@ -154,7 +160,7 @@ try {
 }
 
 const baselines = listMarkdown(layout.baselineDir).map(parseBaseline);
-const activeCuts = listMarkdown(layout.cutDir).filter((f) => f !== "首页.md").map(planProgress);
+const activeCuts = listMarkdown(layout.cutDir).filter((f) => f !== "首页.md" && !f.endsWith("-review.md") && !f.endsWith("-impl-review.md")).map(planProgress);
 const archivedCuts = listMarkdown(layout.cutArchiveDir);
 const goals = layout.goalsDir ? listMarkdown(layout.goalsDir).map(parseGoal).filter(Boolean) : [];
 const activeGoals = goals.filter((g) => g.isActive);
