@@ -13,6 +13,7 @@ function readArg(name) {
 
 const cwd = resolve(readArg("--root") || process.cwd());
 const explicitWrite = process.argv.includes("--write");
+const summaryMode = process.argv.includes("--summary");
 
 const hasV2 = existsSync(join(cwd, "docs/compass"));
 const layout = hasV2
@@ -160,6 +161,7 @@ try {
 }
 
 const baselines = listMarkdown(layout.baselineDir).map(parseBaseline);
+const baselinesWithDrift = baselines.map((b) => ({ ...b, drift: driftFor(b, changed) }));
 const activeCuts = listMarkdown(layout.cutDir).filter((f) => f !== "首页.md" && !f.endsWith("-review.md") && !f.endsWith("-impl-review.md")).map(planProgress);
 const archivedCuts = listMarkdown(layout.cutArchiveDir);
 const goals = layout.goalsDir ? listMarkdown(layout.goalsDir).map(parseGoal).filter(Boolean) : [];
@@ -168,32 +170,59 @@ const archivedGoals = goals.filter((g) => !g.isActive);
 const surveys = listMarkdown(layout.surveyDir).filter((f) => f.includes("survey") || f.includes("选靶"));
 const audits = listMarkdown(layout.auditDir).filter((f) => f.includes("audit") || f.includes("审计"));
 
-const baselineRows = baselines.length
-  ? baselines
-      .map((b) => {
-        const drift = driftFor(b, changed);
-        return `| ${b.module} | [${b.file}](${indexLink(b.path)}) | ${b.verifiedAt || "-"} | ${b.codeAnchor || "-"} | ${drift.label} |`;
-      })
-      .join("\n")
-  : "| - | - | - | - | - |";
-
-const goalRows = activeGoals.length
-  ? activeGoals
-      .map((g) => {
-        const progress = g.cutCount ? `${g.completedCuts}/${g.cutCount}` : "-";
-        return `| ${g.goalId || "-"} | ${g.baselineId || "-"} | ${progress} | ${g.isActive ? "active" : "done"} |`;
-      })
-      .join("\n")
-  : "";
-
-const cutRows = activeCuts.length
-  ? activeCuts
-      .map((p) => `| ${p.module || "-"} | [${p.file}](${indexLink(join(layout.cutDir, p.file))}) | ${p.current || "-"} | ${p.next || "-"} |`)
-      .join("\n")
-  : "| - | - | - | - |";
-
 const now = new Date().toISOString().slice(0, 10);
-const content = `# Compass Index
+
+if (summaryMode) {
+  // --summary: only output actionable items (drifted baselines, active cuts, active goals)
+  const drifted = baselinesWithDrift.filter((b) => b.drift.label !== "fresh");
+  const lines = [];
+  if (drifted.length) {
+    lines.push("## Drifted Baselines");
+    for (const b of drifted) {
+      lines.push(`- ${b.module}: ${b.drift.label} (verified ${b.verifiedAt || "?"})`);
+    }
+  }
+  if (activeGoals.length) {
+    lines.push("## Active Goals");
+    for (const g of activeGoals) {
+      lines.push(`- ${g.goalId}: ${g.completedCuts}/${g.cutCount} cuts done (baseline: ${g.baselineId})`);
+    }
+  }
+  if (activeCuts.length) {
+    lines.push("## Active Cuts");
+    for (const p of activeCuts) {
+      lines.push(`- [${p.module}] ${p.file}: ${p.current || "待开始"} → ${p.next || "待定"}`);
+    }
+  }
+  if (!drifted.length && !activeGoals.length && !activeCuts.length) {
+    // 全部 fresh，不输出内容
+  }
+  process.stdout.write(lines.join("\n") + "\n");
+} else {
+  const baselineRows = baselinesWithDrift.length
+    ? baselinesWithDrift
+        .map((b) => {
+          return `| ${b.module} | [${b.file}](${indexLink(b.path)}) | ${b.verifiedAt || "-"} | ${b.codeAnchor || "-"} | ${b.drift.label} |`;
+        })
+        .join("\n")
+    : "| - | - | - | - | - |";
+
+  const goalRows = activeGoals.length
+    ? activeGoals
+        .map((g) => {
+          const progress = g.cutCount ? `${g.completedCuts}/${g.cutCount}` : "-";
+          return `| ${g.goalId || "-"} | ${g.baselineId || "-"} | ${progress} | ${g.isActive ? "active" : "done"} |`;
+        })
+        .join("\n")
+    : "";
+
+  const cutRows = activeCuts.length
+    ? activeCuts
+        .map((p) => `| ${p.module || "-"} | [${p.file}](${indexLink(join(layout.cutDir, p.file))}) | ${p.current || "-"} | ${p.next || "-"} |`)
+        .join("\n")
+    : "| - | - | - | - |";
+
+  const content = `# Compass Index
 
 > Generated: ${now}
 > Layout: ${layout.name}
@@ -234,10 +263,11 @@ ${layout.goalsDir ? `- Goals: ${activeGoals.length} active, ${archivedGoals.leng
 罗盘脚本由 compass-workflow 插件提供，通过罗盘 skill 触发对应命令。
 `;
 
-if (explicitWrite) {
-  mkdirSync(dirname(join(cwd, layout.indexPath)), { recursive: true });
-  writeFileSync(join(cwd, layout.indexPath), content);
-  console.log(`Wrote ${layout.indexPath}`);
-} else {
-  process.stdout.write(content);
+  if (explicitWrite) {
+    mkdirSync(dirname(join(cwd, layout.indexPath)), { recursive: true });
+    writeFileSync(join(cwd, layout.indexPath), content);
+    console.log(`Wrote ${layout.indexPath}`);
+  } else {
+    process.stdout.write(content);
+  }
 }
