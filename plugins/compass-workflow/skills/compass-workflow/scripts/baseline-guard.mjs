@@ -128,7 +128,11 @@ async function main() {
     if (baselineTouched) continue;
     const modName = f.replace(/\.md$/, "");
     if (inProgress.has(modName)) continue; // 该模块正被进行中的 cut 施工，静默
-    if (touchedPaths.every(isLowRiskPath)) continue;
+    // 过滤低风险路径，计数真正的源码改动
+    const meaningfulPaths = touchedPaths.filter((p) => !isLowRiskPath(p));
+    if (meaningfulPaths.length === 0) continue;
+    // 非 strict 模式：单文件改动属于日常工作噪音，不提醒
+    if (!strict && meaningfulPaths.length < 2) continue;
     stale.push(modName);
   }
 

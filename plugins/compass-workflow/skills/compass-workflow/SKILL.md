@@ -172,7 +172,7 @@ commit 状态：已提交 / 无需提交 / 需要确认
 
 ## Hook
 
-Stop hook 调用 `baseline-guard.mjs` 轻提醒，同工作区同批模块降频。提交/发版前强检查用 `baseline-guard.mjs --strict`。详细见 `references/workflow.md`。
+Stop hook 调用 `baseline-guard.mjs`。非 strict 模式：单文件改动静默，≥2 个源文件改动 + 同批模块降频才提醒。提交/发版前强检查用 `--strict`（始终输出）。详细见 `references/workflow.md`。
 
 ## References（按需加载）
 

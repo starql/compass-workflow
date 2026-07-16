@@ -179,3 +179,4 @@ node <skill-dir>/scripts/compass-new-goal.mjs --module <模块> --goal <目标�
 - hook 是提醒，不是强制拦截；提交/发版前强检查使用 `baseline-guard.mjs --strict`。
 - hook 不自动执行同步、不修改代码或文档。
 - 旧项目级 `.claude/hooks/baseline-guard.mjs` 可删除，避免重复提醒。
+- 非 strict 模式：单文件源码改动静默，≥2 个非低风险文件改动才提醒；同批模块降频。

@@ -1519,12 +1519,14 @@ runCheck("baseline guard reports v2 drift", () => {
     mkdirSync(join(root, "docs/compass/baselines"), { recursive: true });
     mkdirSync(join(root, "src/foo"), { recursive: true });
     writeFileSync(join(root, "src/foo/a.txt"), "initial\n");
+    writeFileSync(join(root, "src/foo/b.txt"), "initial\n");
     writeFileSync(
       join(root, "docs/compass/baselines/foo.md"),
       "# foo\n<!-- baseline-paths: src/foo -->\n<!-- verified-at: 2026-06-10 -->\n<!-- code-anchor: none -->\n",
     );
     commitAll(root, "init");
     writeFileSync(join(root, "src/foo/a.txt"), "changed\n");
+    writeFileSync(join(root, "src/foo/b.txt"), "changed\n");
     const result = runBaselineGuard(root);
     if (result.status !== 2) throw new Error(`expected exit 2, got ${result.status}`);
     if (!result.stderr.includes("foo")) throw new Error("expected stale module in stderr");
@@ -1593,12 +1595,14 @@ runCheck("baseline guard reports legacy drift", () => {
     mkdirSync(join(root, "docs/能力基线"), { recursive: true });
     mkdirSync(join(root, "src/foo"), { recursive: true });
     writeFileSync(join(root, "src/foo/a.txt"), "initial\n");
+    writeFileSync(join(root, "src/foo/b.txt"), "initial\n");
     writeFileSync(
       join(root, "docs/能力基线/foo.md"),
       "# foo\n<!-- baseline-paths: src/foo -->\n<!-- verified-at: 2026-06-10 -->\n<!-- code-anchor: none -->\n",
     );
     commitAll(root, "init");
     writeFileSync(join(root, "src/foo/a.txt"), "changed\n");
+    writeFileSync(join(root, "src/foo/b.txt"), "changed\n");
     const result = runBaselineGuard(root);
     if (result.status !== 2) throw new Error(`expected exit 2, got ${result.status}`);
     if (!result.stderr.includes("foo")) throw new Error("expected stale module in stderr");
