@@ -320,7 +320,6 @@ function renderCompassAnalysis(records, items) {
 
     if (metrics.hook > 0) suggestions.add("baseline guard 需要分级降噪：小 bug、小样式、测试补充不应推动立即同步。");
     if (metrics.sync > metrics.cut && metrics.sync > 2) suggestions.add("同步动作要从“源码变更”改为“改变基线断言”触发，避免小改也进入重流程。");
-    if (/AGENTS\.md[\s\S]*改动落地后，必须/.test(text)) suggestions.add("已初始化项目需要升级 AGENTS.md / CLAUDE.md，否则旧硬规则会覆盖插件新策略。");
     if (/调研|开源|是否可行|分析/.test(record.title) && metrics.baseline > 0) suggestions.add("调研/讨论场景应使用只读基线引用模式，不默认创建 cut 或 sync。");
   }
 

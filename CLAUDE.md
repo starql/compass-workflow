@@ -29,7 +29,7 @@ plugins/compass-workflow/         # 插件源码与分发包（唯一编辑目�
 
 所有脚本都是纯 Node.js（无外部依赖），通过 shell out 调用 git 获取仓库信息。脚本遵循「失败开放」原则：任何异常情况 exit 0，绝不因 hook 或脚本自身问题卡住用户。
 
-- `init-compass.mjs`：幂等初始化，支持 `--legacy-layout`（旧中文路径布局）、`--force`（覆盖已有模板）、`--claude-link`（创建 CLAUDE.md 引用 AGENTS.md）
+- `init-compass.mjs`：幂等初始化，支持 `--legacy-layout`（旧中文路径布局）、`--force`（覆盖已有模板），不处理项目级 agent 指令文件
 - `compass-index.mjs`：自动检测 v2/legacy 布局，从基线元数据生成仪表盘表格
 - `baseline-freshness.mjs` / `baseline-drift-check.mjs`：读取 baseline 顶部的 `baseline-paths` 和 `code-anchor` 元数据，通过 git log 确定性计算漂移
 - `baseline-guard.mjs`：读取 stdin 的 hook JSON，对比 git status 与 baseline-paths，智能静默进行中 cut 声明的模块；Stop hook 轻提醒并降频，`--strict` 用于提交/发版前强检查

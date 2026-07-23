@@ -77,43 +77,6 @@ function warnStaleSyncPolicy(path) {
   }
 }
 
-function warnMissingAgentWorkflowBlock() {
-  if (!relExists("AGENTS.md")) return;
-  let content = "";
-  try {
-    content = readFileSync(join(root, "AGENTS.md"), "utf8");
-  } catch {
-    return;
-  }
-  if (!content.includes("<!-- compass-agent-workflow:start -->") || !content.includes("<!-- compass-agent-workflow:end -->")) {
-    warnings.push("missing compass-agent-workflow block in AGENTS.md: doctor is read-only; run compass-upgrade.mjs to add the standard agent collaboration workflow while preserving project-specific rules");
-  }
-}
-
-function warnMissingProjectRulesSkeleton() {
-  if (!relExists("AGENTS.md")) return;
-  let content = "";
-  try {
-    content = readFileSync(join(root, "AGENTS.md"), "utf8");
-  } catch {
-    return;
-  }
-  const required = [
-    "## 项目规则",
-    "### 项目概览",
-    "### 常用命令",
-    "### 验证策略",
-    "### 外部服务与密钥",
-    "### 模块与基线映射",
-    "### 业务术语",
-    "### 禁止事项",
-    "### 提交与工作区",
-  ];
-  if (!required.every((phrase) => content.includes(phrase))) {
-    warnings.push("missing project rules skeleton in AGENTS.md: doctor is read-only; run compass-upgrade.mjs to add a fill-in project facts section without overwriting existing project-specific rules");
-  }
-}
-
 const hasV2 = relExists("docs/compass");
 const hasLegacy = relExists("docs/能力基线");
 
@@ -221,8 +184,6 @@ if (layout) {
   }
 
   [
-    "AGENTS.md",
-    "CLAUDE.md",
     layout.indexPath,
     ...layout.indexAliases,
     layout.workflowPath,
@@ -234,16 +195,13 @@ if (layout) {
   ].forEach(warnStaleSyncPolicy);
 }
 
-if (!relExists("AGENTS.md")) warnings.push("missing AGENTS.md compass guidance");
-warnMissingAgentWorkflowBlock();
-warnMissingProjectRulesSkeleton();
-warnPath(".claude/hooks/baseline-guard.mjs", "retired project-level baseline guard still exists");
+warnPath(".claude/hooks/baseline-guard.mjs", "retired project-level baseline guard still exists; explicit opt-in mode requires manual removal if this is not a custom hook");
 
 if (relExists(".claude/settings.json")) {
   try {
     const settings = readFileSync(join(root, ".claude/settings.json"), "utf8");
     if (settings.includes("baseline-guard.mjs")) {
-      warnings.push("retired baseline-guard.mjs hook still referenced in .claude/settings.json");
+      warnings.push("retired baseline-guard.mjs hook still referenced in .claude/settings.json; explicit opt-in mode requires manual removal");
     }
   } catch {
     warnings.push("could not read .claude/settings.json");

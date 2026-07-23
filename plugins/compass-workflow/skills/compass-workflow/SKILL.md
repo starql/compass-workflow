@@ -1,6 +1,6 @@
 ---
 name: compass-workflow
-description: 当用户提到罗盘、compass workflow、能力基线、baseline、切片、cut 时使用。用于长期 AI 编码项目的模块状态维护与变更管理。小 bug、纯改名、用户明确跳过时不加载。
+description: 仅当用户明确要求使用“罗盘”或“compass workflow”，或明确发出罗盘接入、开工、收工、同步、审计、探查、基线、切片、目标等命令时使用。普通开发任务、仅出现 baseline/cut 等通用术语、项目中存在罗盘文件或任务较复杂时都不要加载。
 metadata:
   short-description: 长期 AI 编码项目的模块基线 + 变更切片管理系统
   version: "2.1"
@@ -17,7 +17,9 @@ metadata:
 - **同步 (sync)**：改变基线断言时回写基线并归档切片 plan；小改可跳过或延迟
 - **审计 (audit)**：只读核对基线与代码
 
-## 默认执行原则（Agent 必须遵守）
+## 显式启动后的执行原则（Agent 必须遵守）
+
+只有用户明确启动罗盘流程后，以下原则才生效：
 
 1. 先想清楚再动手；先定边界；只改必要部分；优先简单方案；优先最小相关验证。
 2. 不确定时先读基线或向用户确认，绝不靠猜。范围外问题只登记为后续切片。
@@ -36,14 +38,15 @@ metadata:
 | 用罗盘升级旧基线 | 先建升级切片，确认后再改基线 |
 | 对话分析 | codex-thread-export --analyze-compass |
 
-## Decision Tree（开工必读）
+## 显式触发边界（开工必读）
 
 ```
 用户说「罗盘接入/升级/体检/补项目规则」 → init / upgrade / doctor / project-rules
-用户说「罗盘开工」或要改复杂/跨模块    → 强制四步定向读取（见下）
+用户说「罗盘开工」                     → 强制四步定向读取（见下）
+用户明确说「用罗盘……」                 → 按对应罗盘动作执行
 有 active cut 且与本次模块相关         → 读 Current/Next 后推荐继续项
 无可信基线且要改非平凡模块             → 先建基线
-其他情况                               → 按「何时使用」判断；小改直接动手
+其他情况                               → 不加载本 skill，不读取或修改罗盘文件
 ```
 
 ### 罗盘开工四步定向读取（唯一全局读取路径）
@@ -53,27 +56,25 @@ metadata:
 3. **定位并读目标基线**：只读目标模块的基线全文。无可信基线且要改非平凡模块时才新建。
 4. **给推荐继续项**：目标模块有 active cut 时读 `Current`/`Next`，给推荐继续项（可改选其他）。无 active cut 且验收未达成时建议创建下一个切片。
 
-项目本地规则优先。与 `AGENTS.md` 冲突时以目标项目 `AGENTS.md` 为准。
-
 ## 何时使用（硬规则）
 
 **必须使用**：
-- 接手陌生/失控项目
-- 修改复杂模块且不确定当前行为
-- 变更跨文件、数据模型、接口、路由、权限、持久化或跨模块
-- 商量了较大方案需要跨切片追踪
+- 用户明确说“使用罗盘”“用 compass workflow”或发出以“罗盘”开头的动作。
+- 用户明确要求执行罗盘的接入、开工、收工、同步、审计、探查、基线、切片或目标能力，且表达中包含罗盘或 compass workflow 意图。
 
-**禁止使用**（直接写代码，不要加载本 skill）：
-- 小 bug、小样式、文案、日志、测试补充、局部防御修复
-- 一次性脚本、纯机械改名
-- 用户明确要求直接改且范围很小
-- 仓库无长期维护价值
+**禁止自动使用**：
+- 用户没有明确要求使用罗盘，即使任务复杂、跨文件或涉及公共接口。
+- 仅出现 `baseline`、`cut`、基线、切片等通用术语，但语境未明确指向罗盘。
+- 仅因仓库存在 `docs/compass/`、`docs/能力基线/` 或罗盘标记区块。
+- 普通开发、修复、重构、测试、提交或收尾任务。
+
+未显式触发时，不运行罗盘脚本，不读取基线、切片或目标，不创建罗盘文档，不执行同步、审计或罗盘提交规则，也不建议用户改用罗盘。
 
 ## 启动检查
 
 检测布局，**不要**逐个读 `baselines/` 和 `cuts/` 全文：
 
-- v2 标准：`AGENTS.md`、`docs/compass/index.md`、`docs/compass/baselines/`、`docs/compass/cuts/`、`docs/compass/goals/`
+- v2 标准：`docs/compass/index.md`、`docs/compass/baselines/`、`docs/compass/cuts/`、`docs/compass/goals/`
 - legacy v2 兼容入口：`docs/能力基线/`、`.claude/commands/{survey,baseline,cut,sync,audit}.md`
 
 若布局缺失，先提示用户运行 `init-compass.mjs`，绝不自行创建。
@@ -111,7 +112,7 @@ plan 必须包含：`<!-- baseline-module: <模块> -->`、核心问题、做什
 **通用规则**：`subagent_type: "general-purpose"`, `model: "haiku"`。报告追加到 plan 文件 `## <审阅类型>` 段落，重审时覆盖。❌ → 修复后重审；⚠️>3 → 升级 Pro；基线标注高风险 → 直接 Pro。存在 ❌ 时不得跳过。
 
 #### 切片审阅
-**触发**：plan 写入后、用户确认前。子代理读取 plan + 基线 + AGENTS.md（只读项目规则章节）。
+**触发**：plan 写入后、用户确认前。子代理读取 plan + 基线。
 
 #### 实施审阅
 **触发**：代码改完、同步前。子代理读取 plan + diff（优先 `git diff HEAD`，干净用 `git diff <base>..HEAD`，超 2000 行关注关键文件）。
@@ -153,7 +154,7 @@ commit 状态：已提交 / 无需提交 / 需要确认
 
 ## 脚本
 
-`init-compass.mjs` / `compass-upgrade.mjs` 维护 `AGENTS.md` 的 `compass-agent-workflow` 标准区块（"罗盘自动调用流程"），写入语义入口、任务分级、罗盘边界、sync 判断、收工自动 commit 和 `sync 状态 / commit 状态 / 后续动作` 收尾汇报；项目事实规则保留在其他章节。若缺少 `## 项目规则`，初始化和升级会追加通用骨架且不覆盖已有项目规则；骨架含项目概览、常用命令、验证策略、外部服务与密钥、模块与基线映射、业务术语、禁止事项、提交与工作区。用户说"罗盘补项目规则"时运行 `compass-project-rules.mjs`，生成标注 `已验证`、`推断`、`待确认` 的候选事实，只更新自动候选区块。
+`init-compass.mjs` / `compass-upgrade.mjs` 只维护 `docs/compass/` 或 legacy 罗盘目录中的模板与兼容入口，不读取、不创建、不更新 `AGENTS.md` 或 `CLAUDE.md`。已有项目中的旧罗盘规则区块由用户自行处理。
 
 全部脚本位于 `<skill-dir>/scripts/`：
 
@@ -166,13 +167,13 @@ commit 状态：已提交 / 无需提交 / 需要确认
 | 升级/体检/迁移 | `compass-upgrade.mjs` / `compass-doctor.mjs` / `compass-migrate-legacy.mjs` |
 | 对话分析 | `codex-thread-export.mjs --analyze-compass` |
 
-升级罗盘后建议新开会话；若旧会话仍显示旧版本，再重启 Codex。自动更新 Compass 插件只更新插件包本身，不会自动改写项目规则；刷新项目规则仍需 `compass-upgrade.mjs --root <project>`。
+升级罗盘后建议新开会话；若旧会话仍显示旧版本，再重启 Codex。显式运行 `compass-update-check.mjs` 只更新插件包；`compass-upgrade.mjs --root <project>` 只刷新罗盘目录，不处理项目级 agent 指令。
 
-自然语言触发依赖 skill / agent prompt 遵守，没有独立确定性 router。用户可直接说"检查基线质量""baseline lint""可审计""审计基线"等触发对应脚本。若技能加载路径失效，不要暴露内部缓存路径；对用户说"已使用本地可用的罗盘能力继续处理"。
+自然语言触发依赖 skill / agent prompt 遵守，没有独立确定性 router。用户必须明确说“用罗盘检查基线质量”“罗盘 baseline lint”“检查罗盘基线是否可审计”“罗盘审计基线”等罗盘意图；单独出现 baseline、cut、基线或切片不触发。若技能加载路径失效，不要暴露内部缓存路径；对用户说"已使用本地可用的罗盘能力继续处理"。
 
 ## Hook
 
-Stop hook 调用 `baseline-guard.mjs`。非 strict 模式：单文件改动静默，≥2 个源文件改动 + 同批模块降频才提醒。提交/发版前强检查用 `--strict`（始终输出）。详细见 `references/workflow.md`。
+插件不注册自动 Stop hook。`baseline-guard.mjs` 和 `compass-update-check.mjs` 仅在用户明确要求罗盘检查或更新时调用。详细见 `references/workflow.md`。
 
 ## References（按需加载）
 

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Upgrade a target repository's Compass project guidance to the bundled plugin rules.
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, writeFileSync } from "node:fs";
 import { execFileSync, spawnSync } from "node:child_process";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -11,10 +11,10 @@ const args = process.argv.slice(2);
 function usage() {
   console.error(`Usage: node compass-upgrade.mjs [--root <path>] [--legacy-layout] [--skip-plugin-update]
 
-Mutates project guidance: may update installed Compass plugins, refresh AGENTS.md
-and Compass templates through init-compass --force, ensure CLAUDE.md references
-@AGENTS.md, neutralize legacy v2 entry aliases, then run compass-doctor as
-read-only verification.`);
+Mutates Compass files: may update installed Compass plugins, refresh Compass
+templates through init-compass --force, neutralize legacy v2 entry aliases,
+then run compass-doctor as read-only verification. It never reads or writes
+AGENTS.md or CLAUDE.md.`);
 }
 
 function readArg(name) {
@@ -59,7 +59,7 @@ if (!skipPluginUpdate) {
   actions.push("plugin update skipped");
 }
 
-const initArgs = [join(scriptDir, "init-compass.mjs"), "--root", root, "--force", "--claude-link"];
+const initArgs = [join(scriptDir, "init-compass.mjs"), "--root", root, "--force"];
 if (legacyLayout) initArgs.push("--legacy-layout");
 execFileSync("node", initArgs, { stdio: "pipe" });
 actions.push("project Compass templates refreshed");
@@ -67,15 +67,12 @@ actions.push("project Compass templates refreshed");
 const aliasActions = neutralizeLegacyV2Aliases(root, legacyLayout);
 actions.push(...aliasActions);
 
-const claudeStatus = ensureClaudeReferencesAgents(root);
-actions.push(`CLAUDE.md ${claudeStatus}`);
-
 const doctor = spawnSync("node", [join(scriptDir, "compass-doctor.mjs"), "--root", root], {
   encoding: "utf8",
 });
 
 console.log("Compass upgrade complete.");
-console.log("Boundary: Mutates project guidance; uses doctor verification after writes.");
+console.log("Boundary: Mutates Compass files only; uses doctor verification after writes.");
 console.log("Post-upgrade: 建议新开会话；若旧会话仍显示旧版本、旧规则或旧缓存路径，请重启 Codex。");
 console.log(`Root: ${root}`);
 for (const action of actions) console.log(`- ${action}`);
@@ -116,18 +113,6 @@ function runOptional(command, commandArgs, log) {
   } else {
     log.push(`${label}: skipped/failed`);
   }
-}
-
-function ensureClaudeReferencesAgents(projectRoot) {
-  const path = join(projectRoot, "CLAUDE.md");
-  if (!existsSync(path)) {
-    writeFileSync(path, "# CLAUDE.md\n\n@AGENTS.md\n");
-    return "created with @AGENTS.md";
-  }
-  const current = readFileSync(path, "utf8");
-  if (current.includes("@AGENTS.md")) return "already references @AGENTS.md";
-  writeFileSync(path, `${current.replace(/\s*$/, "")}\n\n@AGENTS.md\n`);
-  return "updated with @AGENTS.md";
 }
 
 function neutralizeLegacyV2Aliases(projectRoot, isLegacyLayout) {

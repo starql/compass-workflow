@@ -31,22 +31,7 @@ docs/superpowers/plans/
   archive/
 ```
 
-Claude 专属命令文件可以按需放在 `.claude/commands/` 下；Codex 只靠 `AGENTS.md`、本 skill 和脚本也能运作。
-
-## AGENTS.md 片段
-
-给目标项目添加一段简洁的本地规则：
-
-```md
-## 罗盘工作流
-
-本项目使用 `docs/compass/baselines/<module>.md` 维护已有非平凡模块的当前实现状态。
-
-- 修改已有模块前，先读它的基线；如果缺失且模块复杂，先建基线。
-- 跨多文件、路由、contract 或数据模型的改动，先在 `docs/compass/cuts/` 写切片 plan，并等用户确认后再实施。
-- 改动改变基线断言时同步基线，让它反映新的代码状态；小 bug、小样式等细节修复可跳过或延迟同步。
-- 基线只记录当前实现状态；切片 plan 只记录意图。
-```
+罗盘不依赖也不维护项目的 `AGENTS.md`、`CLAUDE.md` 或 `.claude/commands/`。显式触发边界完全由插件 skill 自身声明。
 
 ## 初始化步骤
 
@@ -65,15 +50,13 @@ node <skill-dir>/scripts/init-compass.mjs
 初始化器会：
 
 1. 创建缺失的目录和模板。
-2. 在 `AGENTS.md` 中创建或更新带标记的罗盘规则区块。
-3. 默认不改已有 `CLAUDE.md`。
-4. 创建面向人类阅读的 `docs/compass/index.md`。
-5. 提示下一步可说“用罗盘探查这个项目”，或选择第一个模块说“给 <模块> 建立能力基线”。
+2. 创建面向人类阅读的 `docs/compass/index.md`。
+3. 不读取或修改 `AGENTS.md`、`CLAUDE.md`。
+4. 提示下一步可说“用罗盘探查这个项目”，或选择第一个模块说“用罗盘给 <模块> 建立能力基线”。
 
 ## 常用选项
 
 - `--force`：覆盖已有罗盘模板。只能在用户明确同意时使用。
-- `--claude-link`：当 `CLAUDE.md` 不存在时，创建一个只包含 `@AGENTS.md` 的最小文件。
 - `--legacy-layout`：初始化旧版 `docs/能力基线/` + `docs/superpowers/plans/` 布局。仅在目标项目已经采用 legacy 结构时使用。
 
 ## legacy 迁移到 v2

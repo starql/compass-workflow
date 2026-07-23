@@ -1,18 +1,17 @@
 #!/usr/bin/env node
 // Initialize Compass Workflow in a repository.
-// Safe by default: creates missing files/directories, updates a marked AGENTS.md
-// section, and does not overwrite existing project truth files.
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+// Safe by default: creates missing Compass files and directories without
+// modifying project-level agent instructions.
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 const VERSION = "0.4.3";
 
 function usage() {
-  return `Usage: node init-compass.mjs [--root <path>] [--force] [--claude-link] [--legacy-layout] [--version]
+  return `Usage: node init-compass.mjs [--root <path>] [--force] [--legacy-layout] [--version]
 
 Options:
   --root <path>      Repository root to initialize. Defaults to current working directory.
   --force            Overwrite existing Compass templates.
-  --claude-link      Create CLAUDE.md with @AGENTS.md when CLAUDE.md is missing.
   --legacy-layout    Use docs/能力基线 + docs/superpowers/plans layout.
   --version          Print version and exit.
 `;
@@ -22,7 +21,6 @@ function parseArgs(argv) {
   const options = {
     root: process.cwd(),
     force: false,
-    withClaude: false,
     legacyLayout: false,
   };
 
@@ -30,8 +28,6 @@ function parseArgs(argv) {
     const arg = argv[i];
     if (arg === "--force") {
       options.force = true;
-    } else if (arg === "--claude-link") {
-      options.withClaude = true;
     } else if (arg === "--legacy-layout") {
       options.legacyLayout = true;
     } else if (arg === "--root") {
@@ -68,7 +64,6 @@ try {
 
 const cwd = options.root;
 const force = options.force;
-const withClaude = options.withClaude;
 const legacyLayout = options.legacyLayout;
 
 const layout = legacyLayout
@@ -299,9 +294,9 @@ const workflowDoc = `# 能力基线工作流
 - Audit：只读核对基线是否仍可信。
 - Sync：改变基线断言后把新的代码状态回写基线；小改可跳过或延迟同步。
 
-## 默认执行原则
+## 显式启动后的执行原则
 
-罗盘默认按下面五条工作，避免把简单事做复杂：
+只有用户明确启动罗盘流程后，才按下面这些原则工作：
 
 - 先想清楚再动手：不确定先读基线、先探查或向用户确认，不靠猜。
 - 先定边界：每个切片都要写清楚做什么、不做什么、怎么验收。
@@ -324,7 +319,7 @@ const workflowDoc = `# 能力基线工作流
 
 升级罗盘后建议新开会话；如果旧会话仍显示旧版本、旧规则或旧缓存路径，再重启 Codex。
 
-自动更新 Compass 插件只更新插件包本身，不会自动改写项目规则；刷新项目 \`AGENTS.md\`、模板和 workflow 仍需运行 \`compass-upgrade.mjs --root <project>\` 或自然语言触发“罗盘升级这个项目”。
+显式运行 \`compass-update-check.mjs\` 只更新插件包；刷新罗盘模板和 workflow 需显式运行 \`compass-upgrade.mjs --root <project>\` 或说“罗盘升级这个项目”。罗盘不处理项目级 agent 指令文件。
 
 ## 推荐目录
 
@@ -372,203 +367,6 @@ ${legacyLayout ? `- 基线：\`docs/能力基线/\`
 - 基线 \`code-anchor\` 指向代码 commit，不是 sync 文档 commit。
 - \`baseline-paths\` 是 drift 脚本和 hook 判断模块归属的依据。
 `;
-
-const agentWorkflowSection = `<!-- compass-agent-workflow:start -->
-## 罗盘自动调用流程
-
-本区块由 compass-workflow 维护，描述跨项目通用协作流程。项目命令、禁止事项、目录结构、业务术语、baseline 路径映射等项目事实规则，应维护在本文件其他章节。
-
-### 语义化入口
-
-- 罗盘接入：初始化、升级、doctor 体检；先检测项目状态，健康只汇报，缺失或旧规则才修改。
-- 罗盘开工：修改前理解现状和边界；先跑 compass-index.mjs 拿全局快照，若存在活跃的规划目标先读目标文档对齐全局进度，再定向读目标模块基线，若该模块有 active cut 先给推荐继续项，条件执行探查、建基线或切片。
-- 罗盘收工：实现后判断同步、验证和提交；先看 diff，改变基线断言才同步，小改可跳过或延迟；同步判断和最小相关验证完成后，若改动属于本轮单一主题且提交边界清楚，自动 commit；若存在多主题、非本轮改动、验证失败或同步未完成，先汇报并等待确认。
-- 旧基线结构升级：罗盘医生发现旧版结构后，用户确认“用罗盘升级旧基线结构”才执行；先创建升级切片，确认后再改已有基线。
-- 对话分析：独立自然语言触发，只读导出 Codex 会话并分析罗盘使用，不参与日常开工/收工。
-- 罗盘目标：创建/查看长期规划目标，串联基线差距、切片序列和完成标准。
-
-### 任务分级
-
-1. **直接执行**：小 bug、单组件样式、文案、补类型、补测试、lint、一次性脚本。
-2. **先读基线**：已有复杂模块的小范围行为修正，先读对应能力基线再改。
-3. **先写切片**：跨多文件、改 contract、数据模型、路由、权限、持久化、核心流程或跨模块行为，先写切片 plan，经用户确认后实施。
-4. **先建基线**：模块现实不清、没有可信基线，且马上要改非平凡模块时，先建立基线。
-5. **先读目标**：罗盘开工时若存在活跃的规划目标，先读目标文档对齐全局进度，再决定下一步动作。
-
-### 执行原则
-
-- 优先最小相关验证：先跑和当前切片直接相关的检查；全量测试/构建只在用户要求、提交/发版前或改动影响全局契约时运行，重复全量验证需说明触发原因。
-- 罗盘开工发现多个 active cut 时，不要只让用户重新指定任务；按最近更新、状态和当前目标给出一个推荐继续项，并说明可改选其他任务。
-- 罗盘升级后建议新开会话；如果旧会话仍显示旧版本、旧规则或旧缓存路径，再重启 Codex。
-- 外部服务发布前要做非敏感形状校验：不能只看配置存在；检查 key/token 的前缀、长度、占位符和引号等形状，不打印密钥，并说明是仅本地预检还是已经实际连通/实际发布。
-- 工作区干净不等于提交边界干净：commit 前如果存在多主题未提交改动，先按文件和主题列出将提交内容；包含非本轮任务内容时，先确认一起提交还是拆分提交。
-- 罗盘收工会在同步判断和最小相关验证后自动 commit：只有当前改动是本轮单一主题且提交边界清楚时才提交；多主题、非本轮改动、验证失败或同步未完成时，先列出文件和原因，等待用户确认。
-
-### 罗盘边界
-
-- baseline 记录当前实现状态，不记录愿望。
-- cut 记录本次变更意图和验收，不改 baseline。
-- goal 记录跨切片的长期目标，串联基线差距、切片序列和完成标准；允许搁置和过期。
-- audit / doctor 是只读检查，不修改项目文件。
-- sync / upgrade 会修改文件：sync 回写模块基线，upgrade 刷新项目罗盘规则和模板。
-
-### sync 判断
-
-只有改变基线断言时才同步：模块职责、接口 contract、数据模型、路由、权限、持久化、跨模块行为、核心流程、明确写入基线的行为契约或维护判断。
-
-小 bug、小样式、文案、日志、测试补充、局部防御性修复或纯机械改名，未改变基线断言时可跳过或延迟同步。
-
-### 完成汇报
-
-每次收尾说明：
-
-- \`sync 状态：已完成 / 不需要 / 需要后续处理\`
-- \`commit 状态：已提交 / 无需提交 / 需要确认\`
-- \`理由：...\`
-- \`后续动作：无 / 建议同步 <模块>\`
-<!-- compass-agent-workflow:end -->`;
-
-const agentsSection = `<!-- compass-workflow:start -->
-## 罗盘工作流 / 能力基线
-
-本项目使用罗盘工作流管理长项目 AI 协作：\`${layout.indexPath}\` 是用户查看入口，\`${layout.baselineDir}/\` 记录模块当前实现状态，\`${layout.cutDir}/\` 记录切片 plan。
-
-**强约束：**
-1. 改已有复杂模块前，先读 \`${layout.baselineRef}\`；不存在且模块非平凡时，先建立基线。
-2. 跨多文件 / 改 contract / 数据模型 / 路由的改造，先写切片 plan，经用户确认后再实施。
-3. 改动改变基线断言时，用自然语言触发“罗盘同步 <模块> 基线”回写基线并归档 plan；小 bug、小样式、文案、日志、测试补充、局部防御性修复或纯机械改名，未改变基线断言时可跳过或延迟同步。
-
-**罗盘命令通过 compass-workflow 插件 skill 触发：**
-- 刷新罗盘首页、检查漂移、审计基线：使用“罗盘审计 <模块>”“罗盘同步 <模块> 基线”等自然语言
-- 创建基线/切片草稿、检查健康度：通过罗盘 skill 触发对应脚本
-- 小 bug / 单组件样式 / 一次性脚本等非罗盘场景，不需要跑罗盘脚本。
-
-Codex 可通过自然语言触发本插件；Claude Code 可通过插件 skill 使用同一套方法。项目规则以本 \`AGENTS.md\` 为准。
-<!-- compass-workflow:end -->`;
-
-const projectRulesSkeleton = `## 项目规则
-
-> 本区块记录项目事实；罗盘升级不会覆盖。请只写本项目可验证的信息，不写通用协作流程。
-
-### 项目概览
-- 项目用途：
-- 主要技术栈：
-- 主要入口：
-
-### 常用命令
-- 安装：
-- 开发：
-- focused 测试：
-- 全量测试：
-- 构建：
-- 发布/部署：
-
-### 验证策略
-- 小改：
-- 复杂模块改动：
-- 提交前：
-- 发版前：
-- 可复用最近验证结果的情况：
-
-### 外部服务与密钥
-- 涉及服务：
-- 配置文件：
-- 非敏感形状校验：
-- 禁止打印：
-
-### 模块与基线映射
-- 模块 A：
-- 模块 B：
-
-### 业务术语
-- 术语 A：
-- 术语 B：
-
-### 禁止事项
-- 不要：
-
-### 提交与工作区
-- 多主题改动：
-- 生成物：
-- 不应提交的文件：`;
-
-const projectRuleHeadings = [
-  "### 项目概览",
-  "### 常用命令",
-  "### 验证策略",
-  "### 外部服务与密钥",
-  "### 模块与基线映射",
-  "### 业务术语",
-  "### 禁止事项",
-  "### 提交与工作区",
-];
-
-function upsertMarkedSection(content, section, start, end, insertBefore = null) {
-  if (content.includes(start) && content.includes(end)) {
-    return content.replace(new RegExp(`${start}[\\s\\S]*?${end}`), section);
-  }
-  if (insertBefore && content.includes(insertBefore)) {
-    const index = content.indexOf(insertBefore);
-    return `${content.slice(0, index).replace(/\s*$/, "")}\n\n${section}\n\n${content.slice(index)}`;
-  }
-  return `${content.replace(/\s*$/, "")}\n\n${section}\n`;
-}
-
-function ensureProjectRulesSkeleton(content) {
-  if (!content.includes("\n## 项目规则") && !content.startsWith("## 项目规则")) {
-    return `${content.replace(/\s*$/, "")}\n\n${projectRulesSkeleton}\n`;
-  }
-  const missingBlocks = projectRuleHeadings
-    .filter((heading) => !content.includes(heading))
-    .map(projectRuleSectionBlock)
-    .filter(Boolean);
-  if (missingBlocks.length === 0) return content;
-  const match = content.match(/(^|\n)## 项目规则\s*\n/);
-  if (!match) return content;
-  const sectionStart = (match.index || 0) + match[0].length;
-  const rest = content.slice(sectionStart);
-  const nextTopLevel = rest.search(/\n## (?!#)/);
-  const insertAt = nextTopLevel === -1 ? content.length : sectionStart + nextTopLevel;
-  const prefix = content.slice(0, insertAt).replace(/\s*$/, "");
-  const suffix = content.slice(insertAt);
-  return `${prefix}\n\n${missingBlocks.join("\n\n")}${suffix}`;
-}
-
-function projectRuleSectionBlock(heading) {
-  const escaped = heading.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const match = projectRulesSkeleton.match(new RegExp(`(^|\\n)${escaped}[\\s\\S]*?(?=\\n### |$)`));
-  return match ? match[0].trim() : "";
-}
-
-function upsertAgents() {
-  const path = join(cwd, "AGENTS.md");
-  const workflowStart = "<!-- compass-workflow:start -->";
-  const workflowEnd = "<!-- compass-workflow:end -->";
-  const agentStart = "<!-- compass-agent-workflow:start -->";
-  const agentEnd = "<!-- compass-agent-workflow:end -->";
-  if (!existsSync(path)) {
-    writeFileSync(path, `# AGENTS.md\n\n${agentWorkflowSection}\n\n${agentsSection}\n\n${projectRulesSkeleton}\n`);
-    return "created";
-  }
-  const current = readFileSync(path, "utf8");
-  let next = upsertMarkedSection(current, agentWorkflowSection, agentStart, agentEnd, workflowStart);
-  next = upsertMarkedSection(next, agentsSection, workflowStart, workflowEnd);
-  next = ensureProjectRulesSkeleton(next);
-  if (next !== current) writeFileSync(path, next);
-  if (current.includes(workflowStart) || current.includes(agentStart)) return "updated";
-  return "appended";
-}
-
-function ensureClaudeLink() {
-  const path = join(cwd, "CLAUDE.md");
-  if (existsSync(path)) {
-    const current = readFileSync(path, "utf8");
-    return current.includes("@AGENTS.md") ? "already-linked" : "exists-unlinked";
-  }
-  if (!withClaude) return "skipped";
-  writeFileSync(path, "# CLAUDE.md\n\n@AGENTS.md\n");
-  return "created";
-}
 
 const created = [];
 
@@ -621,13 +419,8 @@ Surveys live in \`${layout.surveyDir}/\`; audits live in \`${layout.auditDir}/\`
   created.push(layout.indexPath);
 }
 
-const agentsStatus = upsertAgents();
-const claudeStatus = ensureClaudeLink();
-
 console.log("Compass Workflow initialized.");
 console.log(`Layout: ${layout.name}`);
-console.log(`AGENTS.md: ${agentsStatus}`);
-console.log(`CLAUDE.md: ${claudeStatus}`);
 if (created.length) {
   console.log("\nCreated/updated:");
   created.forEach((p) => console.log(`  - ${p}`));

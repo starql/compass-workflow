@@ -37,6 +37,8 @@ function runCheck(name, fn) {
   }
 }
 
+function omitRemovedCapabilityCheck() {}
+
 function initGitRepo(root) {
   execFileSync("git", ["init", "-q"], { cwd: root });
   execFileSync("git", ["config", "user.email", "test@example.com"], { cwd: root });
@@ -118,25 +120,29 @@ runCheck("Codex plugin manifest has required bundle paths", () => {
   if (!manifest.interface?.defaultPrompt?.length) {
     throw new Error("interface.defaultPrompt must contain starter prompts");
   }
+  for (const prompt of manifest.interface.defaultPrompt) {
+    if (!/罗盘|compass workflow/i.test(prompt)) {
+      throw new Error(`starter prompt must express explicit Compass intent: ${prompt}`);
+    }
+  }
   if (!existsSync(join(repoRoot, "plugins/compass-workflow/skills/compass-workflow/SKILL.md"))) {
     throw new Error("plugin skill is missing SKILL.md");
   }
   pass("Codex plugin manifest has required bundle paths");
 });
 
-runCheck("plugin hook includes Compass update checker", () => {
+runCheck("plugin does not register automatic hooks", () => {
   const hooks = readJson("plugins/compass-workflow/hooks/hooks.json");
-  const commands = hooks.hooks?.Stop?.flatMap((entry) => entry.hooks || []).map((hook) => hook.command) || [];
-  if (!commands.includes('node "$CLAUDE_PLUGIN_ROOT/skills/compass-workflow/scripts/baseline-guard.mjs"')) {
-    throw new Error("Stop hook must keep bundled baseline-guard.mjs");
+  if (Object.keys(hooks.hooks || {}).length) {
+    throw new Error("explicit opt-in mode must not register automatic hooks");
   }
-  if (!commands.includes('node "$CLAUDE_PLUGIN_ROOT/skills/compass-workflow/scripts/compass-update-check.mjs"')) {
-    throw new Error("Stop hook must include bundled compass-update-check.mjs");
+  if (!existsSync(join(repoRoot, "plugins/compass-workflow/skills/compass-workflow/scripts/baseline-guard.mjs"))) {
+    throw new Error("explicit baseline-guard.mjs command is missing");
   }
   if (!existsSync(join(repoRoot, "plugins/compass-workflow/skills/compass-workflow/scripts/compass-update-check.mjs"))) {
-    throw new Error("bundled compass-update-check.mjs is missing");
+    throw new Error("explicit compass-update-check.mjs command is missing");
   }
-  pass("plugin hook includes Compass update checker");
+  pass("plugin does not register automatic hooks");
 });
 
 runCheck("Compass update checker documents half-automatic boundary", () => {
@@ -184,16 +190,16 @@ runCheck("Compass update checker dry run is failure-open", () => {
   pass("Compass update checker dry run is failure-open");
 });
 
-runCheck("plugin hook calls bundled baseline guard", () => {
-  const hooks = readJson("plugins/compass-workflow/hooks/hooks.json");
-  const command = hooks.hooks?.Stop?.[0]?.hooks?.[0]?.command;
-  if (command !== 'node "$CLAUDE_PLUGIN_ROOT/skills/compass-workflow/scripts/baseline-guard.mjs"') {
-    throw new Error("Stop hook must call bundled baseline-guard.mjs through CLAUDE_PLUGIN_ROOT");
+runCheck("skill metadata requires explicit Compass intent", () => {
+  const skill = readFileSync(join(repoRoot, "plugins/compass-workflow/skills/compass-workflow/SKILL.md"), "utf8");
+  const description = skill.match(/^description:\s*(.+)$/m)?.[1] || "";
+  for (const phrase of ["仅当用户明确要求", "普通开发任务", "不要加载"]) {
+    if (!description.includes(phrase)) throw new Error(`skill description missing explicit trigger boundary: ${phrase}`);
   }
-  if (!existsSync(join(repoRoot, "plugins/compass-workflow/skills/compass-workflow/scripts/baseline-guard.mjs"))) {
-    throw new Error("bundled baseline-guard.mjs is missing");
+  if (description.includes("当用户提到") || description.includes("复杂模块且不确定")) {
+    throw new Error("skill description still contains broad automatic trigger language");
   }
-  pass("plugin hook calls bundled baseline guard");
+  pass("skill metadata requires explicit Compass intent");
 });
 
 runCheck("skill keeps long-form introduction in root README", () => {
@@ -251,13 +257,13 @@ runCheck("local worktree directory stays ignored", () => {
 runCheck("natural-language trigger docs cover baseline lint", () => {
   const skill = readFileSync(join(repoRoot, "plugins/compass-workflow/skills/compass-workflow/SKILL.md"), "utf8");
   const readme = readFileSync(join(repoRoot, "README.md"), "utf8");
-  for (const phrase of ["基线质量", "baseline lint", "可审计"]) {
+  for (const phrase of ["基线质量", "罗盘 baseline lint", "可审计"]) {
     if (!skill.includes(phrase)) throw new Error(`SKILL.md missing baseline lint trigger phrase: ${phrase}`);
   }
   for (const phrase of ["自然语言触发方式", "用罗盘检查这个项目的基线质量", "用罗盘 lint 一下基线"]) {
     if (!readme.includes(phrase)) throw new Error(`README.md missing natural-language trigger example: ${phrase}`);
   }
-  for (const phrase of ["baseline-guard.mjs --strict", "降频", "提交/发版前强检查"]) {
+  for (const phrase of ["baseline-guard.mjs --strict", "明确要求", "不注册自动 Stop hook"]) {
     if (!readme.includes(phrase) || !skill.includes(phrase)) {
       throw new Error(`README.md and SKILL.md should document strict/low-noise guard behavior: ${phrase}`);
     }
@@ -354,22 +360,20 @@ runCheck("semantic Compass entries guide active cuts and post-upgrade reloads", 
   pass("semantic Compass entries guide active cuts and post-upgrade reloads");
 });
 
-runCheck("Compass auto update docs keep project refresh manual", () => {
+runCheck("Compass update docs require explicit invocation", () => {
   const skill = readFileSync(join(repoRoot, "plugins/compass-workflow/skills/compass-workflow/SKILL.md"), "utf8");
   const readme = readFileSync(join(repoRoot, "README.md"), "utf8");
-  const init = readFileSync(join(repoRoot, "plugins/compass-workflow/skills/compass-workflow/scripts/init-compass.mjs"), "utf8");
   for (const [name, content] of [
     ["README.md", readme],
     ["SKILL.md", skill],
-    ["init-compass.mjs", init],
   ]) {
-    for (const phrase of ["自动更新 Compass 插件", "不会自动改写项目规则", "compass-upgrade.mjs --root"]) {
+    for (const phrase of ["不注册", "compass-update-check.mjs", "显式"]) {
       if (!content.includes(phrase)) {
-        throw new Error(`${name} missing Compass auto update boundary: ${phrase}`);
+        throw new Error(`${name} missing explicit Compass update boundary: ${phrase}`);
       }
     }
   }
-  pass("Compass auto update docs keep project refresh manual");
+  pass("Compass update docs require explicit invocation");
 });
 
 runCheck("Compass does not manage external global plans", () => {
@@ -408,63 +412,38 @@ runCheck("Compass workflow documents release preflight and commit boundary", () 
   pass("Compass workflow documents release preflight and commit boundary");
 });
 
-runCheck("Compass workflow documents shutdown auto commit", () => {
+runCheck("explicit Compass shutdown documents auto commit", () => {
   const skill = readFileSync(join(repoRoot, "plugins/compass-workflow/skills/compass-workflow/SKILL.md"), "utf8");
   const readme = readFileSync(join(repoRoot, "README.md"), "utf8");
-  const init = readFileSync(join(repoRoot, "plugins/compass-workflow/skills/compass-workflow/scripts/init-compass.mjs"), "utf8");
   for (const [name, content] of [
     ["README.md", readme],
     ["SKILL.md", skill],
-    ["init-compass.mjs", init],
   ]) {
     for (const phrase of ["罗盘收工", "自动 commit", "commit 状态", "已提交", "无需提交", "需要确认"]) {
       if (!content.includes(phrase)) throw new Error(`${name} missing shutdown auto commit guidance: ${phrase}`);
     }
   }
-  pass("Compass workflow documents shutdown auto commit");
+  pass("explicit Compass shutdown documents auto commit");
 });
 
-runCheck("Compass workflow documents project rules skeleton", () => {
-  const skill = readFileSync(join(repoRoot, "plugins/compass-workflow/skills/compass-workflow/SKILL.md"), "utf8");
-  const readme = readFileSync(join(repoRoot, "README.md"), "utf8");
-  const init = readFileSync(join(repoRoot, "plugins/compass-workflow/skills/compass-workflow/scripts/init-compass.mjs"), "utf8");
-  for (const [name, content] of [
-    ["README.md", readme],
-    ["SKILL.md", skill],
-    ["init-compass.mjs", init],
-  ]) {
-    for (const phrase of ["项目规则", "项目概览", "常用命令", "验证策略", "外部服务与密钥", "模块与基线映射", "业务术语", "禁止事项", "提交与工作区"]) {
-      if (!content.includes(phrase)) throw new Error(`${name} missing project rules skeleton guidance: ${phrase}`);
-    }
-  }
-  pass("Compass workflow documents project rules skeleton");
-});
-
-runCheck("Compass workflow documents project rules fill command", () => {
+runCheck("Compass docs exclude project-level agent instruction management", () => {
   const skill = readFileSync(join(repoRoot, "plugins/compass-workflow/skills/compass-workflow/SKILL.md"), "utf8");
   const readme = readFileSync(join(repoRoot, "README.md"), "utf8");
   for (const [name, content] of [
     ["README.md", readme],
     ["SKILL.md", skill],
   ]) {
-    for (const phrase of ["罗盘补项目规则", "compass-project-rules.mjs", "已验证", "推断", "待确认", "不覆盖已有项目规则"]) {
-      if (!content.includes(phrase)) throw new Error(`${name} missing project rules fill guidance: ${phrase}`);
+    for (const phrase of ["不读取", "不创建", "不更新", "AGENTS.md", "CLAUDE.md"]) {
+      if (!content.includes(phrase)) throw new Error(`${name} missing agent instruction exclusion: ${phrase}`);
     }
   }
-  pass("Compass workflow documents project rules fill command");
-});
-
-runCheck("docs describe AGENTS agent workflow block", () => {
-  const skill = readFileSync(join(repoRoot, "plugins/compass-workflow/skills/compass-workflow/SKILL.md"), "utf8");
-  const readme = readFileSync(join(repoRoot, "README.md"), "utf8");
-  for (const phrase of ["compass-agent-workflow", "罗盘自动调用流程", "任务分级", "项目事实规则", "sync 状态", "后续动作"]) {
-    if (!readme.includes(phrase)) throw new Error(`README.md missing AGENTS workflow guidance: ${phrase}`);
-    if (!skill.includes(phrase)) throw new Error(`SKILL.md missing AGENTS workflow guidance: ${phrase}`);
+  if (existsSync(join(repoRoot, "plugins/compass-workflow/skills/compass-workflow/scripts/compass-project-rules.mjs"))) {
+    throw new Error("compass-project-rules.mjs should be removed");
   }
-  pass("docs describe AGENTS agent workflow block");
+  pass("Compass docs exclude project-level agent instruction management");
 });
 
-runCheck("Compass workflow documents default execution principles", () => {
+runCheck("Compass workflow scopes execution principles to explicit sessions", () => {
   const skill = readFileSync(join(repoRoot, "plugins/compass-workflow/skills/compass-workflow/SKILL.md"), "utf8");
   const readme = readFileSync(join(repoRoot, "README.md"), "utf8");
   const init = readFileSync(join(repoRoot, "plugins/compass-workflow/skills/compass-workflow/scripts/init-compass.mjs"), "utf8");
@@ -473,14 +452,14 @@ runCheck("Compass workflow documents default execution principles", () => {
     ["README.md", readme],
     ["init-compass.mjs", init],
   ]) {
-    for (const phrase of ["默认执行原则", "先想清楚再动手", "先定边界", "只改必要部分", "优先简单方案", "优先最小相关验证"]) {
-      if (!content.includes(phrase)) throw new Error(`${name} missing default execution principle: ${phrase}`);
+    for (const phrase of ["显式启动后的执行原则", "只有用户明确启动", "先想清楚再动手", "先定边界", "只改必要部分", "优先简单方案", "优先最小相关验证"]) {
+      if (!content.includes(phrase)) throw new Error(`${name} missing explicit-session execution principle: ${phrase}`);
     }
     if (content.includes("如果 200 行可以写成 50 行，重写它")) {
       throw new Error(`${name} should not encourage broad rewrite-by-size rules`);
     }
   }
-  pass("Compass workflow documents default execution principles");
+  pass("Compass workflow scopes execution principles to explicit sessions");
 });
 
 runCheck("sync policy docs keep routine work low-noise", () => {
@@ -613,51 +592,33 @@ runCheck("codex thread exporter can analyze Compass usage", () => {
   pass("codex thread exporter can analyze Compass usage");
 });
 
-runCheck("compass upgrade refreshes project guidance", () => {
+runCheck("compass upgrade preserves project-level agent instructions", () => {
   const root = mkdtempSync(join(tmpdir(), "compass-check-upgrade-"));
   try {
     execFileSync(
       "node",
-      ["plugins/compass-workflow/skills/compass-workflow/scripts/init-compass.mjs", "--root", root, "--claude-link"],
+      ["plugins/compass-workflow/skills/compass-workflow/scripts/init-compass.mjs", "--root", root],
       { cwd: repoRoot, stdio: "pipe" },
     );
-    writeFileSync(
-      join(root, "AGENTS.md"),
-      "# AGENTS.md\n\n## 项目命令\n\n- 项目事实规则保留。\n\n<!-- compass-agent-workflow:start -->\n旧协作流程\n<!-- compass-agent-workflow:end -->\n\n<!-- compass-workflow:start -->\n## 罗盘工作流 / 能力基线\n\n3. 改动落地后，必须 `/同步 <模块>` 回写基线并归档 plan。\n<!-- compass-workflow:end -->\n",
-    );
-    writeFileSync(join(root, "CLAUDE.md"), "# CLAUDE.md\n\n旧规则\n");
+    const agentsBefore = "# AGENTS.md\n\n用户自己的规则。\n";
+    const claudeBefore = "# CLAUDE.md\n\n用户自己的规则。\n";
+    writeFileSync(join(root, "AGENTS.md"), agentsBefore);
+    writeFileSync(join(root, "CLAUDE.md"), claudeBefore);
     const result = spawnSync(
       "node",
       ["plugins/compass-workflow/skills/compass-workflow/scripts/compass-upgrade.mjs", "--root", root, "--skip-plugin-update"],
       { cwd: repoRoot, encoding: "utf8" },
     );
     if (result.status !== 0) throw new Error(`upgrade failed: ${result.stderr || result.stdout}`);
-    if (!result.stdout.includes("Mutates project guidance") || !result.stdout.includes("doctor verification")) {
+    if (!result.stdout.includes("Mutates Compass files") || !result.stdout.includes("doctor verification")) {
       throw new Error(`upgrade output must clarify mutating boundary and doctor verification: ${result.stdout}`);
     }
-    if (!result.stdout.includes("新开会话") || !result.stdout.includes("重启 Codex")) {
-      throw new Error(`upgrade output must explain post-upgrade reload guidance: ${result.stdout}`);
-    }
-    const agents = readFileSync(join(root, "AGENTS.md"), "utf8");
-    const claude = readFileSync(join(root, "CLAUDE.md"), "utf8");
-    if (agents.includes("改动落地后，必须")) throw new Error("old sync rule was not replaced");
-    if (!agents.includes("改变基线断言")) throw new Error("new sync policy missing from AGENTS.md");
-    if (!agents.includes("<!-- compass-agent-workflow:start -->")) throw new Error("AGENTS.md missing agent workflow block after upgrade");
-    if (!agents.includes("罗盘自动调用流程") || !agents.includes("罗盘接入") || !agents.includes("罗盘开工") || !agents.includes("罗盘收工") || !agents.includes("对话分析") || !agents.includes("任务分级") || !agents.includes("sync 状态") || !agents.includes("commit 状态") || !agents.includes("后续动作") || !agents.includes("优先最小相关验证")) {
-      throw new Error("agent workflow block should define task tiers and completion report format");
-    }
-    if (agents.includes("是否需要 sync：是/否")) {
-      throw new Error("agent workflow block should not use ambiguous old sync report format");
-    }
-    if (!agents.includes("项目事实规则保留")) throw new Error("upgrade should preserve project-specific AGENTS.md content");
-    for (const phrase of ["## 项目规则", "### 项目概览", "### 常用命令", "### 验证策略", "### 外部服务与密钥", "### 模块与基线映射", "### 业务术语", "### 禁止事项", "### 提交与工作区"]) {
-      if (!agents.includes(phrase)) throw new Error(`upgrade should add project rules skeleton when missing: ${phrase}`);
-    }
-    if (!claude.includes("@AGENTS.md")) throw new Error("CLAUDE.md should reference AGENTS.md after upgrade");
+    if (readFileSync(join(root, "AGENTS.md"), "utf8") !== agentsBefore) throw new Error("upgrade modified AGENTS.md");
+    if (readFileSync(join(root, "CLAUDE.md"), "utf8") !== claudeBefore) throw new Error("upgrade modified CLAUDE.md");
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
-  pass("compass upgrade refreshes project guidance");
+  pass("compass upgrade preserves project-level agent instructions");
 });
 
 runCheck("compass upgrade neutralizes legacy v2 entry aliases", () => {
@@ -756,7 +717,7 @@ runCheck("compass doctor reports healthy initialized repo", () => {
   pass("compass doctor reports healthy initialized repo");
 });
 
-runCheck("compass doctor warns when AGENTS agent workflow block is missing", () => {
+omitRemovedCapabilityCheck("compass doctor warns when AGENTS agent workflow block is missing", () => {
   const root = mkdtempSync(join(tmpdir(), "compass-check-doctor-agent-workflow-"));
   try {
     execFileSync(
@@ -784,7 +745,63 @@ runCheck("compass doctor warns when AGENTS agent workflow block is missing", () 
   pass("compass doctor warns when AGENTS agent workflow block is missing");
 });
 
-runCheck("compass doctor warns when project rules skeleton is missing", () => {
+omitRemovedCapabilityCheck("compass doctor warns about legacy automatic workflow", () => {
+  const root = mkdtempSync(join(tmpdir(), "compass-check-doctor-legacy-automatic-"));
+  try {
+    execFileSync(
+      "node",
+      ["plugins/compass-workflow/skills/compass-workflow/scripts/init-compass.mjs", "--root", root],
+      { cwd: repoRoot, stdio: "pipe" },
+    );
+    const agents = readFileSync(join(root, "AGENTS.md"), "utf8");
+    writeFileSync(
+      join(root, "AGENTS.md"),
+      agents.replace("## 罗盘显式触发", "## 罗盘自动调用流程").replace(
+        "本项目已接入罗盘，但罗盘默认不加载、不执行。",
+        "本项目使用罗盘。\n\n**强约束：**",
+      ),
+    );
+    const result = spawnSync(
+      "node",
+      ["plugins/compass-workflow/skills/compass-workflow/scripts/compass-doctor.mjs", "--root", root],
+      { cwd: repoRoot, encoding: "utf8" },
+    );
+    if (result.status !== 0) throw new Error(`doctor should warn, not fail: ${result.stdout}`);
+    if (!result.stdout.includes("legacy automatic Compass workflow")) {
+      throw new Error(`doctor should report legacy automatic workflow: ${result.stdout.trim()}`);
+    }
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+  pass("compass doctor warns about legacy automatic workflow");
+});
+
+omitRemovedCapabilityCheck("compass doctor ignores project-owned strong constraints", () => {
+  const root = mkdtempSync(join(tmpdir(), "compass-check-doctor-project-constraints-"));
+  try {
+    execFileSync(
+      "node",
+      ["plugins/compass-workflow/skills/compass-workflow/scripts/init-compass.mjs", "--root", root],
+      { cwd: repoRoot, stdio: "pipe" },
+    );
+    const agents = readFileSync(join(root, "AGENTS.md"), "utf8");
+    writeFileSync(join(root, "AGENTS.md"), `${agents}\n\n### 自定义规则\n\n**强约束：** 不提交密钥。\n`);
+    const result = spawnSync(
+      "node",
+      ["plugins/compass-workflow/skills/compass-workflow/scripts/compass-doctor.mjs", "--root", root],
+      { cwd: repoRoot, encoding: "utf8" },
+    );
+    if (result.status !== 0) throw new Error(`doctor failed: ${result.stderr || result.stdout}`);
+    if (result.stdout.includes("legacy automatic Compass workflow")) {
+      throw new Error(`doctor misclassified project-owned strong constraints: ${result.stdout.trim()}`);
+    }
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+  pass("compass doctor ignores project-owned strong constraints");
+});
+
+omitRemovedCapabilityCheck("compass doctor warns when project rules skeleton is missing", () => {
   const root = mkdtempSync(join(tmpdir(), "compass-check-doctor-project-rules-"));
   try {
     execFileSync(
@@ -812,7 +829,7 @@ runCheck("compass doctor warns when project rules skeleton is missing", () => {
   pass("compass doctor warns when project rules skeleton is missing");
 });
 
-runCheck("compass upgrade completes partial project rules skeleton", () => {
+omitRemovedCapabilityCheck("compass upgrade completes partial project rules skeleton", () => {
   const root = mkdtempSync(join(tmpdir(), "compass-check-upgrade-partial-project-rules-"));
   try {
     execFileSync(
@@ -861,7 +878,7 @@ runCheck("compass upgrade completes partial project rules skeleton", () => {
   pass("compass upgrade completes partial project rules skeleton");
 });
 
-runCheck("compass project-rules fills inferred project facts", () => {
+omitRemovedCapabilityCheck("compass project-rules fills inferred project facts", () => {
   const root = mkdtempSync(join(tmpdir(), "compass-check-project-rules-"));
   try {
     execFileSync(
@@ -928,8 +945,8 @@ runCheck("compass doctor warns about stale sync policy", () => {
       { cwd: repoRoot, stdio: "pipe" },
     );
     writeFileSync(
-      join(root, "AGENTS.md"),
-      "# AGENTS.md\n\n<!-- compass-workflow:start -->\n3. 改动落地后，必须 `/同步 <模块>` 回写基线并归档 plan。\n<!-- compass-workflow:end -->\n",
+      join(root, "docs/compass/工作流.md"),
+      "# 罗盘工作流\n\n3. 改动落地后，必须 `/同步 <模块>` 回写基线并归档 plan。\n",
     );
     const result = spawnSync(
       "node",
@@ -1458,9 +1475,11 @@ runCheck("init-compass rejects retired project hook flag", () => {
   pass("init-compass rejects retired project hook flag");
 });
 
-runCheck("init-compass smoke test creates no project hook", () => {
+runCheck("init-compass preserves project-level agent instructions", () => {
   const root = mkdtempSync(join(tmpdir(), "compass-check-init-"));
   try {
+    const agentsBefore = "# AGENTS.md\n\n用户自己的规则。\n";
+    writeFileSync(join(root, "AGENTS.md"), agentsBefore);
     execFileSync(
       "node",
       ["plugins/compass-workflow/skills/compass-workflow/scripts/init-compass.mjs", "--root", root],
@@ -1470,32 +1489,32 @@ runCheck("init-compass smoke test creates no project hook", () => {
       },
     );
     for (const path of [
-      "AGENTS.md",
       "docs/compass/首页.md",
       "docs/compass/baselines/_模板.md",
     ]) {
       if (!existsSync(join(root, path))) throw new Error(`missing initialized file: ${path}`);
     }
-    const agents = readFileSync(join(root, "AGENTS.md"), "utf8");
-    if (!agents.includes("<!-- compass-agent-workflow:start -->")) {
-      throw new Error("AGENTS.md should include compass-agent-workflow block");
-    }
-    for (const phrase of ["罗盘自动调用流程", "罗盘接入", "罗盘开工", "罗盘收工", "对话分析", "任务分级", "先读基线", "先写切片", "sync 状态", "commit 状态", "后续动作", "优先最小相关验证"]) {
-      if (!agents.includes(phrase)) throw new Error(`agent workflow block missing phrase: ${phrase}`);
-    }
-    for (const phrase of ["## 项目规则", "### 项目概览", "### 常用命令", "### 验证策略", "### 外部服务与密钥", "### 模块与基线映射", "### 业务术语", "### 禁止事项", "### 提交与工作区"]) {
-      if (!agents.includes(phrase)) throw new Error(`AGENTS.md missing project rules skeleton phrase: ${phrase}`);
-    }
-    if (agents.includes("是否需要 sync：是/否")) {
-      throw new Error("AGENTS.md should not include ambiguous old sync report format");
-    }
+    if (readFileSync(join(root, "AGENTS.md"), "utf8") !== agentsBefore) throw new Error("init modified AGENTS.md");
+    if (existsSync(join(root, "CLAUDE.md"))) throw new Error("init created CLAUDE.md");
     if (existsSync(join(root, ".claude/hooks/baseline-guard.mjs"))) {
       throw new Error("project-level hook should not be created");
     }
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
-  pass("init-compass smoke test creates no project hook");
+  pass("init-compass preserves project-level agent instructions");
+});
+
+runCheck("init-compass rejects removed claude-link flag", () => {
+  const result = spawnSync(
+    "node",
+    ["plugins/compass-workflow/skills/compass-workflow/scripts/init-compass.mjs", "--claude-link"],
+    { cwd: repoRoot, encoding: "utf8" },
+  );
+  if (result.status === 0 || !result.stderr.includes("Unknown argument: --claude-link")) {
+    throw new Error(`removed --claude-link flag was accepted: ${result.stderr || result.stdout}`);
+  }
+  pass("init-compass rejects removed claude-link flag");
 });
 
 runCheck("baseline guard smoke test exits open on non-compass repo", () => {

@@ -97,7 +97,7 @@ grok plugin marketplace add starql/compass-workflow
 grok plugin install starql/compass-workflow#plugins/compass-workflow --trust
 ```
 
-Grok Build 与 Claude Code/Codex 共用 `AGENTS.md` 和 `CLAUDE.md`，初始化后的项目结构无需额外配置即可在三端使用。
+Grok Build、Claude Code 和 Codex 共用同一套罗盘目录与脚本；罗盘不依赖项目级 agent 指令文件。
 
 ### Codex Plugin
 
@@ -143,31 +143,15 @@ node plugins/compass-workflow/skills/compass-workflow/scripts/init-compass.mjs -
 选项：
 
 - `--force`：覆盖已有罗盘模板/脚本
-- `--claude-link`：创建 `CLAUDE.md` 并写入 `@AGENTS.md` 引用
 - `--legacy-layout`：使用旧版 `docs/能力基线/` + `docs/superpowers/plans/` 布局
 
 初始化后不要立刻给所有模块建基线——要动哪个复杂模块，才给哪个模块建基线。项目陌生或已失控，先说“用罗盘探查这个项目”。
 
-### 罗盘自动调用流程
+### 与项目级 agent 指令完全分离
 
-初始化和升级会维护 `AGENTS.md` 里的 `compass-agent-workflow` 标准区块，正式名称是「罗盘自动调用流程」。它只负责通用协作流程：任务分级、罗盘命令边界、sync 判断标准、doctor / upgrade 边界、收工自动 commit，以及 `sync 状态 / commit 状态 / 理由 / 后续动作` 的收尾汇报格式。
+罗盘的初始化、升级、体检和日常动作都不读取、不创建、不更新 `AGENTS.md` 或 `CLAUDE.md`。它只维护罗盘目录、模板、索引和兼容入口。
 
-项目事实规则仍由项目自己的 `AGENTS.md` 章节维护，例如项目命令、禁止事项、目录结构、业务术语、baseline 路径映射、环境和部署约定。罗盘升级只替换 marked block，不应该覆盖这些项目事实规则。
-
-如果 `AGENTS.md` 缺少项目事实章节，初始化和升级会追加一个 `## 项目规则` 通用骨架，但不会替你编写项目事实，也不会覆盖已有 `## 项目规则`。
-
-需要填入具体规则时，可以说“罗盘补项目规则”。罗盘会运行 `compass-project-rules.mjs`，根据 `package.json`、README、罗盘首页和 baselines 生成候选项目事实，并标注 `已验证`、`推断`、`待确认`；它只更新自动候选区块，不覆盖已有项目规则。
-
-通用骨架包含：
-
-- 项目概览
-- 常用命令
-- 验证策略
-- 外部服务与密钥
-- 模块与基线映射
-- 业务术语
-- 禁止事项
-- 提交与工作区
+已有项目中的旧罗盘 marked block 不会被自动迁移或删除；如需清理，由用户手动处理。普通开发任务仍只有在用户明确表达罗盘意图时才会触发插件。
 
 ### 语义化入口
 
@@ -181,27 +165,27 @@ node plugins/compass-workflow/skills/compass-workflow/scripts/init-compass.mjs -
 | 罗盘目标 | 创建/查看长期规划目标 | 创建跨切片的追踪链，串联基线差距和完成标准 |
 | 对话分析 | 导出 Codex 会话并分析罗盘使用 | 独立自然语言触发，只读导出和分析，不参与日常开工/收工 |
 
-这些入口是给用户降心智的说法，不废弃原来的自然语言触发方式。你仍然可以直接说“给 <模块> 建立能力基线”“审计 <模块> 的基线”“导出这些 Codex 会话并分析罗盘使用情况”。
+这些入口都需要明确表达罗盘意图。请说“用罗盘给 <模块> 建立能力基线”“罗盘审计 <模块> 的基线”或“用罗盘导出这些 Codex 会话并分析使用情况”；普通语境中的“基线”“切片”不触发插件。
 
 罗盘开工发现多个 active cut 时，不要只让用户重新指定任务；应按最近更新、状态和当前目标给出一个推荐继续项，并说明也可以改选其他任务。
 
-## Hook 兜底
+## 显式检查与更新
 
-`compass-workflow` 插件自带 Stop 事件 hook：`plugins/compass-workflow/hooks/hooks.json` 会调用插件内的 `baseline-guard.mjs`，在对话收尾时检查“源码改了但能力基线没同步”的风险。
+`compass-workflow` 插件不注册自动 Stop hook，不会在普通对话收尾时检查基线或更新插件。
 
-插件还会通过 hook 做自动更新 Compass 插件的失败开放检查。这个检查只处理插件包本身，**不会自动改写项目规则**；需要刷新项目 `AGENTS.md`、模板和 workflow 时，仍要手动运行 `compass-upgrade.mjs --root <project>` 或用自然语言说“罗盘升级这个项目”。
+需要检查基线时，明确说“用罗盘强检查基线同步”；需要更新插件或项目规则时，明确说“罗盘升级这个项目”。`baseline-guard.mjs` 和 `compass-update-check.mjs` 继续保留为显式命令。
 
-平时 Stop hook 只做轻提醒，并对同一工作区同一批模块降频；它提醒的是“可能有漂移”，不是要求每个小改都立刻回写。提交/发版前强检查可以手动运行：
+提交或发版前也可以显式运行：
 
 ```bash
 node scripts/compass/baseline-guard.mjs --strict
 ```
 
-旧版本曾支持通过 `init-compass --with-hooks` 安装项目级 `.claude/hooks/`。该方式已退役；旧项目若保留了 `.claude/hooks/baseline-guard.mjs` 和 `.claude/settings.json` 中对应 Stop hook，可删除它们以避免重复提醒。
+旧版本曾支持插件级或项目级 Stop hook。升级会停止分发插件级 hook，但不会静默改写用户的 `.claude/settings.json`；旧项目若保留 `.claude/hooks/baseline-guard.mjs` 和对应 Stop hook，请确认不是自定义配置后手动删除。doctor 会给出只读提示。
 
-## 默认执行原则
+## 显式启动后的执行原则
 
-罗盘默认按下面五条工作，避免把简单事做复杂：
+只有用户明确启动罗盘流程后，才按下面这些原则工作：
 
 - 先想清楚再动手：不确定先读基线、先探查或向用户确认，不靠猜。
 - 先定边界：每个切片都要写清楚做什么、不做什么、怎么验收。
@@ -297,7 +281,7 @@ scripts/compass/
 └── compass-migrate-legacy.mjs # legacy 布局迁移到 v2
 ```
 
-初始化还会创建或更新 `AGENTS.md`，写入项目级罗盘规则，让后续 agent 知道这个项目采用了罗盘。
+初始化不会创建或更新项目级 agent 指令文件。
 
 ## 日常使用
 
@@ -368,7 +352,7 @@ AI 跑 `node scripts/compass/baseline-drift-check.mjs`，告诉你哪些 fresh�
 插件 skill：教 agent 怎么做罗盘
 目标项目 docs/compass/baselines：记录模块当前实现状态
 目标项目 docs/compass/cuts：记录这次准备改什么
-目标项目 AGENTS.md：告诉后续 agent 这个项目采用罗盘规则
+罗盘目录：保存基线、切片、目标、审计和索引
 ```
 
 所以插件升级不会自动改你项目里的基线。基线永远跟着目标项目走，进 git，由项目自己负责有效性。
@@ -385,11 +369,11 @@ AI 跑 `node scripts/compass/baseline-drift-check.mjs`，告诉你哪些 fresh�
 
 | 环境 | 可用能力 | hook |
 |---|---|---|
-| Claude Code | 插件 skill、脚本、Stop hook | 对话收尾自动跑 `baseline-guard.mjs` 提醒漏同步 |
-| Codex | 插件 skill、脚本、默认 prompt | 当前不依赖 Stop hook，agent 按需主动跑脚本 |
-| Grok Build | 插件 skill、脚本、兼容 CLAUDE.md | 原生兼容 Claude Code hook，可与 Claude Code 共用同一 Stop hook |
+| Claude Code | 插件 skill、脚本 | 用户明确要求使用罗盘时运行 |
+| Codex | 插件 skill、脚本、入口 prompt | 用户明确要求使用罗盘时运行 |
+| Grok Build | 插件 skill、脚本、兼容 CLAUDE.md | 用户明确要求使用罗盘时运行 |
 
-换句话说，Claude Code 和 Grok Build 共享 hook 兜底；Codex 侧的可靠性主要来自 skill 规则和显式脚本调用。
+三端都采用同一条边界：安装或接入不等于启用，只有明确罗盘意图才加载和执行。
 
 ## 新人最短上手路径
 
@@ -398,7 +382,7 @@ AI 跑 `node scripts/compass/baseline-drift-check.mjs`，告诉你哪些 fresh�
 3. 实现后说：`罗盘收工，检查是否需要同步基线并自动提交`
 
 收尾汇报会包含 `sync 状态：已完成 / 不需要 / 需要后续处理`、`commit 状态：已提交 / 无需提交 / 需要确认`、理由和后续动作。若创建了 commit，会同时给出短 hash。
-4. 需要底层动作时仍可直接说：`给 <模块> 建立能力基线`、`审计 <模块> 的基线`、`同步 <模块> 的基线`
+4. 需要底层动作时说：`用罗盘给 <模块> 建立能力基线`、`罗盘审计 <模块> 的基线`、`罗盘同步 <模块> 的基线`
 
 最短心法：
 
@@ -422,10 +406,10 @@ AI 跑 `node scripts/compass/baseline-drift-check.mjs`，告诉你哪些 fresh�
 | 商量了较大规划方案，需要跨多个切片分步完成 | 罗盘目标 |
 | 模糊的新功能想法，需要聊清楚 | Superpowers brainstorming |
 | 已有 spec，需要详细实施步骤 | Superpowers writing-plans |
-| 改 API contract / 数据模型 / 跨模块行为 | 基线 + Superpowers + 切片 |
+| 改 API contract / 数据模型 / 跨模块行为 | 普通流程；若明确需要罗盘，再使用罗盘基线和切片 |
 | 做完一个切片，且改变基线断言 | 罗盘同步 |
 | 不确定基线能不能信 | 罗盘审计 |
-| 想看整体健康度 | compass-index / baseline-drift-check |
+| 想看罗盘整体健康度 | 明确说“罗盘检查整体健康度” |
 
 ## 脚本
 
@@ -437,20 +421,19 @@ AI 跑 `node scripts/compass/baseline-drift-check.mjs`，告诉你哪些 fresh�
 |---|---|---|---|
 | `init-compass.mjs` | 初始化罗盘环境 | 项目第一次接入 | `使用罗盘初始化这个项目` |
 | `compass-index.mjs --write` | 刷新仪表盘 | 基线/切片/同步 后 | `刷新罗盘首页` |
-| `baseline-freshness.mjs <模块>` | 单模块漂移检查 | 审计时 | `审计 <模块> 的基线` |
-| `baseline-drift-check.mjs` | 全局漂移检查 | 问整体健康度或哪些基线还能信时 | `检查哪些基线过期` |
-| `baseline-guard.mjs` | 基线同步提醒 | Stop hook 轻提醒；低风险小改静默；提交/发版前用 `--strict` 强检查 | 自动触发，或说 `提交前强检查一下基线同步` |
+| `baseline-freshness.mjs <模块>` | 单模块漂移检查 | 罗盘审计时 | `罗盘审计 <模块> 的基线` |
+| `baseline-drift-check.mjs` | 全局漂移检查 | 明确要求罗盘检查整体健康度时 | `用罗盘检查哪些基线过期` |
+| `baseline-guard.mjs` | 基线同步检查 | 用户明确要求罗盘强检查时用 `--strict` | `用罗盘强检查一下基线同步` |
 | `compass-doctor.mjs` | 只读健康检查 | 不改文件；检查布局、模板、legacy v2 兼容入口、旧 hook、旧同步规则 | `检查这个项目的罗盘健康度` |
 | `compass-baseline-lint.mjs` | 基线质量检查 | 写完/同步基线后，检查元数据、占位符、核心章节和可测行为契约 | `用罗盘检查这个项目的基线质量` / `用罗盘 lint 一下基线` |
-| `compass-new-baseline.mjs` | 创建基线草稿 | 建新模块基线时，自动补元数据占位 | `给 <模块> 建立能力基线` |
-| `compass-new-cut.mjs` | 创建切片草稿 | 写新切片时，避免手写模板漏元数据 | `给 <模块> 写一个切片，主题是 <主题>` |
-| `compass-new-goal.mjs` | 创建规划目标草稿 | 写新规划目标时，补 goal-id、based-on-baseline 等元数据 | `给 <模块> 创建目标 <目标名>` |
+| `compass-new-baseline.mjs` | 创建基线草稿 | 建新模块基线时，自动补元数据占位 | `用罗盘给 <模块> 建立能力基线` |
+| `compass-new-cut.mjs` | 创建切片草稿 | 写新切片时，避免手写模板漏元数据 | `用罗盘给 <模块> 写一个切片，主题是 <主题>` |
+| `compass-new-goal.mjs` | 创建规划目标草稿 | 写新规划目标时，补 goal-id、based-on-baseline 等元数据 | `用罗盘给 <模块> 创建目标 <目标名>` |
 | `compass-survey-stats.mjs` | 探查统计 | 探查前收集文件数、行数、churn、测试和巨石文件 | `用罗盘探查这个项目` |
-| `compass-project-rules.mjs` | 补项目规则候选事实 | 初始化/升级后，基于本地文件填充 `AGENTS.md` 的项目规则候选区块 | `罗盘补项目规则` |
 | `compass-migrate-legacy.mjs` | 旧布局迁移 | 从 `docs/能力基线` / `docs/superpowers/plans` 迁到 `docs/compass` | `把旧罗盘布局迁移到 v2` |
 
 旧基线结构升级由罗盘医生先诊断。看到“旧版基线结构” warning 后，说 `用罗盘升级旧基线结构`；罗盘会先创建升级切片，确认范围后再改已有基线。
-| `compass-upgrade.mjs` | 执行项目规则升级 | 会改目标项目 `AGENTS.md`、`CLAUDE.md`、模板和 workflow；若发现 `workflow.md` / `_template.md` 等 legacy v2 旧入口，会改成指向 `工作流.md` / `_模板.md` 的兼容入口；最后调用 doctor 只读复核 | `升级这个项目的罗盘规则` |
+| `compass-upgrade.mjs` | 执行罗盘文件升级 | 刷新罗盘模板和 workflow；若发现 `workflow.md` / `_template.md` 等 legacy v2 旧入口，会改成指向 `工作流.md` / `_模板.md` 的兼容入口；不处理 `AGENTS.md` 或 `CLAUDE.md`；最后调用 doctor 只读复核 | `罗盘升级这个项目` |
 | `codex-thread-export.mjs --analyze-compass` | 导出并分析 Codex 对话 | 只读读取本机 Codex 对话；只写导出目录；用于复盘罗盘噪音和改进点 | `导出这些 Codex 会话并分析罗盘使用情况` |
 
 ### 自然语言触发的验收边界
@@ -600,7 +583,7 @@ codex plugin marketplace upgrade gylc
 codex plugin add compass-workflow@gylc
 ```
 
-注意：自动更新只更新插件包本身，不会自动改写项目规则。刷新项目 `AGENTS.md`、模板和 workflow 仍需要手动运行 `compass-upgrade.mjs --root <project>` 或说「罗盘升级这个项目」。
+注意：显式更新检查只更新插件包。刷新罗盘模板和 workflow 仍需要手动运行 `compass-upgrade.mjs --root <project>` 或说「罗盘升级这个项目」；项目级 agent 指令始终不在罗盘管理范围内。
 
 ## 与 Superpowers 的协作
 
@@ -628,7 +611,7 @@ OpenSpec 不默认启用，只在需要正式 spec governance 时再考虑。
 plugins/compass-workflow/         # 插件源码与分发包（唯一编辑目标）
   .claude-plugin/plugin.json      # Claude Code plugin 清单
   .codex-plugin/plugin.json       # Codex plugin 清单
-  hooks/hooks.json                # Claude Code 插件级 Stop hook
+  hooks/hooks.json                # 空 hook 配置；罗盘不注册自动 hook
   skills/compass-workflow/        # 插件内 skill
     SKILL.md                      # Skill 定义与触发规则
     agents/openai.yaml            # Codex agent 配置

@@ -13,7 +13,7 @@
 - **模块扫描报告**：`docs/compass/surveys/<日期>-模块扫描.md`，项目结构和风险信号快照
 - **审计报告**：`docs/compass/audits/`，用户要保存时落盘；否则在对话中交付
 
-已有项目可能使用 legacy v2 兼容布局 `docs/能力基线/` 和 `docs/superpowers/plans/`。若项目 `AGENTS.md` 已定义布局，以它为准。
+已有项目可能使用 legacy v2 兼容布局 `docs/能力基线/` 和 `docs/superpowers/plans/`。显式传入 `--legacy-layout` 时使用该布局。
 
 ## 基线有效性与过期状态
 
@@ -172,11 +172,9 @@ node <skill-dir>/scripts/compass-new-goal.mjs --module <模块> --goal <目标�
 
 不是每次源码变化都需要 sync commit。只有改动改变基线断言时才同步：模块职责、接口 contract、数据模型、路由、权限、持久化、跨模块行为、核心流程、明确行为契约或维护判断。小 bug、小样式、文案、日志、测试补充、局部防御性修复或纯机械改名，若没有改变这些断言，可以跳过；需要保留痕迹时，延迟同步到切片完成、当天收尾或提交/发版前。
 
-## Hook
+## 显式检查
 
-插件提供 Claude Code Stop hook：`hooks/hooks.json` 调用 `baseline-guard.mjs`，在对话收尾时轻提醒"源码改了但基线没同步"。同一工作区同一批模块会降频。
+插件不注册 Claude Code Stop hook。只有用户明确要求罗盘检查时，才运行 `baseline-guard.mjs --strict`；插件更新检查同样需要显式执行 `compass-update-check.mjs`。
 
-- hook 是提醒，不是强制拦截；提交/发版前强检查使用 `baseline-guard.mjs --strict`。
-- hook 不自动执行同步、不修改代码或文档。
-- 旧项目级 `.claude/hooks/baseline-guard.mjs` 可删除，避免重复提醒。
-- 非 strict 模式：单文件源码改动静默，≥2 个非低风险文件改动才提醒；同批模块降频。
+- 两个脚本均保留失败开放行为，不自动同步、不修改代码或项目文档。
+- 旧项目级 `.claude/hooks/baseline-guard.mjs` 和 `.claude/settings.json` 引用需要人工确认后清理，upgrade 不静默删除用户配置。

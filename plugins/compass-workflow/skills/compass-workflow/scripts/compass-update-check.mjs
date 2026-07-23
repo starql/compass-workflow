@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Failure-open Compass plugin update helper for Stop hooks.
+// Failure-open Compass plugin update helper for explicit invocation.
 import { spawnSync } from "node:child_process";
 import { accessSync, constants, existsSync, fstatSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
