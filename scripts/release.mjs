@@ -76,20 +76,24 @@ const versionPattern = new RegExp(
   `"version":\\s*"${currentVersion.replace(/\./g, "\\.")}"`,
   "g",
 );
+const codexVersionPattern = new RegExp(
+  `"version":\\s*"${currentVersion.replace(/\./g, "\\.")}(?:\\+codex\\.[a-z0-9-]+)?"`,
+  "g",
+);
 replaceVersion("package.json", versionPattern, `"version": "${newVersion}"`);
 replaceVersion("plugins/compass-workflow/.claude-plugin/plugin.json", versionPattern, `"version": "${newVersion}"`);
-replaceVersion("plugins/compass-workflow/.codex-plugin/plugin.json", versionPattern, `"version": "${newVersion}"`);
+replaceVersion("plugins/compass-workflow/.codex-plugin/plugin.json", codexVersionPattern, `"version": "${newVersion}"`);
 replaceVersion(".claude-plugin/marketplace.json", versionPattern, `"version": "${newVersion}"`);
 replaceVersion(".agents/plugins/marketplace.json", versionPattern, `"version": "${newVersion}"`);
 
-// 2. init-compass.mjs VERSION constant
-const initVersionPattern = new RegExp(
-  `const VERSION = "${currentVersion.replace(/\./g, "\\.")}"`,
+// 2. 更新分发运行时版本
+const productVersionPattern = new RegExp(
+  `PRODUCT_VERSION = "${currentVersion.replace(/\./g, "\\.")}"`,
 );
 replaceVersion(
-  "plugins/compass-workflow/skills/compass-workflow/scripts/init-compass.mjs",
-  initVersionPattern,
-  `const VERSION = "${newVersion}"`,
+  "plugins/compass-workflow/core/constants.mjs",
+  productVersionPattern,
+  `PRODUCT_VERSION = "${newVersion}"`,
 );
 
 // 3. Verify bundle before committing.
@@ -110,8 +114,7 @@ if (!changed) {
       ".agents/plugins/marketplace.json",
       "plugins/compass-workflow/.claude-plugin/plugin.json",
       "plugins/compass-workflow/.codex-plugin/plugin.json",
-      "plugins/compass-workflow/hooks",
-      "plugins/compass-workflow/skills/compass-workflow",
+      "plugins/compass-workflow",
     ].join(" "),
   );
   run(`git commit -m "chore: bump version to ${newVersion}"`);

@@ -8,8 +8,8 @@
   "plugins": [
     {
       "name": "compass-workflow",
-      "description": "显式调用的 AI 编码长项目导航工作流：维护模块当前实现状态、变更切片和漂移审计。",
-      "version": "0.4.3",
+      "description": "显式激活的项目认知与可视化插件，持续沉淀项目事实、关系与经验。",
+      "version": "1.0.0",
       "source": "./plugins/compass-workflow",
       "author": {
         "name": "starql",

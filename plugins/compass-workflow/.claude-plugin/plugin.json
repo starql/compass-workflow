@@ -1,7 +1,7 @@
 {
   "name": "compass-workflow",
-  "description": "显式调用的 AI 编码长项目导航工作流：维护模块当前实现状态、变更切片和漂移审计。",
-  "version": "0.4.3",
+  "description": "显式激活的项目认知与可视化插件，通过 Skill 和零依赖 CLI 持续沉淀事实、关系与经验。",
+  "version": "1.0.0",
   "author": {
     "name": "starql",
     "email": "work_star@163.com"
@@ -11,13 +11,12 @@
   "license": "UNLICENSED",
   "keywords": [
     "compass",
-    "baseline",
     "ai-coding",
-    "workflow",
-    "drift-control",
+    "project-knowledge",
+    "visualization",
     "luopan",
     "罗盘",
-    "能力基线",
-    "漂移审计"
+    "项目认知",
+    "可视化"
   ]
 }

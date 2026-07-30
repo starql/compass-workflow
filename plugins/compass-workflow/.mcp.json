@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "compass": {
+      "command": "node",
+      "args": [
+        "./mcp/dist/server.mjs"
+      ],
+      "cwd": "."
+    }
+  }
+}

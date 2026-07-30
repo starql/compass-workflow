@@ -1,7 +1,7 @@
 {
   "name": "compass-workflow",
-  "version": "0.4.3",
-  "description": "面向 AI 编码长项目的导航工作流：把模块当前实现状态、变更切片和漂移审计分开管理，避免跨会话失忆和文档过期。",
+  "version": "1.0.0",
+  "description": "显式激活的项目认知与可视化插件：从真实开发中持续沉淀事实、关系和经验。",
   "author": {
     "name": "starql",
     "email": "work_star@163.com",
@@ -12,34 +12,33 @@
   "license": "UNLICENSED",
   "keywords": [
     "compass",
-    "baseline",
     "ai-coding",
-    "workflow",
-    "drift-control",
+    "project-knowledge",
+    "visualization",
     "luopan",
     "罗盘",
-    "能力基线",
-    "漂移审计"
+    "项目认知",
+    "可视化"
   ],
   "skills": "./skills/",
+  "mcpServers": "./.mcp.json",
   "interface": {
     "displayName": "罗盘工作流",
-    "shortDescription": "长项目防失忆：基线、切片与漂移审计",
-    "longDescription": "罗盘工作流是显式调用的长期项目导航工具：初始化项目罗盘文档和脚本，把模块能力基线作为当前实现状态，基于基线划出小而可控的变更切片，并按需审计漂移或同步新的代码状态。",
+    "shortDescription": "持续生长的项目认知与可视化",
+    "longDescription": "罗盘通过本地、可审计的数据保存项目事实、关系和经验，在证据变化时标记待复查，并按需生成项目或模块地图。",
     "developerName": "starql",
     "category": "开发者工具",
     "capabilities": [
-      "交互",
-      "读取",
-      "写入"
+      "项目识别",
+      "认知召回",
+      "关系沉淀",
+      "项目可视化",
+      "本地治理"
     ],
     "defaultPrompt": [
-      "使用罗盘初始化这个项目",
-      "用罗盘探查这个项目，建议第一份能力基线建哪里",
-      "用罗盘给这个模块建立能力基线",
-      "用罗盘基于这个模块的基线写一个切片计划",
-      "审查这个模块的罗盘是否漂移",
-      "检查这个项目的罗盘健康度"
+      "罗盘",
+      "罗盘，记住这个项目的关键约束",
+      "罗盘，查看当前项目认知"
     ]
   }
 }

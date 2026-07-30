@@ -1,0 +1,122 @@
+import { randomUUID } from "node:crypto";
+import { mkdir, readdir } from "node:fs/promises";
+import { join } from "node:path";
+import { SCHEMA_VERSION } from "./constants.mjs";
+import { CompassError } from "./errors.mjs";
+import { readJson, writeJsonAtomic } from "./atomic-store.mjs";
+import { projectDir } from "./paths.mjs";
+import { assertSafeContent } from "./privacy.mjs";
+import { validateRecord } from "./record-schema.mjs";
+import { captureEvidenceSnapshots, verifyEvidenceSnapshots } from "./evidence.mjs";
+
+function recordPath(projectId, id, home) {
+  return join(projectDir(projectId, home), "baseline", `${id}.json`);
+}
+
+async function readExisting(projectId, id, home) {
+  if (!id) return null;
+  try {
+    return await readJson(recordPath(projectId, id, home));
+  } catch (error) {
+    if (error.code === "ENOENT") return null;
+    throw error;
+  }
+}
+
+export async function upsertBaselineFact(projectId, input, root, home) {
+  if (!input?.title || !input?.content) throw new CompassError("invalid_input", "基线事实需要 title 和 content。");
+  assertSafeContent(input);
+  if (input.id && !/^[A-Za-z0-9_-]+$/.test(input.id)) throw new CompassError("invalid_input", "基线事实 ID 无效。");
+  const existing = await readExisting(projectId, input.id, home);
+  const evidence = await captureEvidenceSnapshots(root, input.evidence ?? existing?.evidence ?? []);
+  const authority = input.authority || existing?.authority || (evidence.length ? "evidence-supported" : "ai-inferred");
+  const lifecycle = input.lifecycle || (authority === "ai-inferred" ? "candidate" : "active");
+  if (lifecycle !== "candidate" && !evidence.length) throw new CompassError("invalid_input", "正式基线事实必须包含证据。");
+  const now = new Date().toISOString();
+  const record = validateRecord({
+    schemaVersion: SCHEMA_VERSION,
+    id: input.id || `base_${randomUUID().replaceAll("-", "").slice(0, 20)}`,
+    projectId,
+    kind: "baseline-fact",
+    title: input.title,
+    content: input.content,
+    scope: input.scope || existing?.scope || { modules: [], paths: [] },
+    authority,
+    lifecycle,
+    evidence,
+    provenance: input.provenance || existing?.provenance || [],
+    verification: input.verification || {
+      status: evidence.length ? "verified" : "unverified",
+      verifiedAt: evidence.length ? now : null,
+      issues: [],
+    },
+    sensitivity: "normal",
+    revision: input.revision || (existing ? (existing.revision || 0) + 1 : 1),
+    supersedes: input.supersedes || existing?.supersedes || [],
+    createdAt: input.createdAt || existing?.createdAt || now,
+    updatedAt: now,
+  });
+  const dir = join(projectDir(projectId, home), "baseline");
+  await mkdir(dir, { recursive: true });
+  await writeJsonAtomic(join(dir, `${record.id}.json`), record);
+  return record;
+}
+
+export async function searchBaseline(projectId, query, home, options = {}) {
+  const dir = join(projectDir(projectId, home), "baseline");
+  try {
+    const records = await Promise.all((await readdir(dir)).filter((name) => name.endsWith(".json")).map((name) => readJson(join(dir, name))));
+    const needle = String(query || "").toLowerCase();
+    return records.filter((item) => (options.includeInactive || ["active", "candidate", "needs-review"].includes(item.lifecycle))
+      && (!needle || `${item.title} ${item.content} ${(item.scope?.modules || []).join(" ")} ${(item.scope?.paths || []).join(" ")}`.toLowerCase().includes(needle)));
+  } catch (error) {
+    if (error.code === "ENOENT") return [];
+    throw error;
+  }
+}
+
+export async function verifyBaselineFact(projectId, id, root, home) {
+  const path = recordPath(projectId, id, home);
+  const record = await readJson(path).catch((error) => {
+    if (error.code === "ENOENT") throw new CompassError("record_not_found", "未找到基线事实。");
+    throw error;
+  });
+  if (!(record.evidence || []).some((item) => item?.path)) return record;
+  const previousLifecycle = record.lifecycle;
+  const previousVerification = record.verification;
+  const verification = await verifyEvidenceSnapshots(root, record.evidence);
+  if (verification.status === "stale") {
+    record.lifecycle = "needs-review";
+    record.verification = verification;
+  } else if (previousLifecycle === "needs-review") {
+    record.lifecycle = "needs-review";
+    record.verification = {
+      status: "stale",
+      verifiedAt: verification.verifiedAt,
+      issues: previousVerification?.issues?.length
+        ? previousVerification.issues
+        : [{ type: "requires-reconfirmation" }],
+    };
+  } else {
+    record.verification = verification;
+  }
+  record.updatedAt = new Date().toISOString();
+  await writeJsonAtomic(path, record);
+  return record;
+}
+
+export async function reviewBaselineFacts(projectId, root, home) {
+  const records = await searchBaseline(projectId, "", home);
+  const reviewed = [];
+  for (const record of records) reviewed.push(await verifyBaselineFact(projectId, record.id, root, home));
+  return reviewed;
+}
+
+export async function updateProfileCoverage(projectId, coverage, home) {
+  const path = join(projectDir(projectId, home), "profile.json");
+  const profile = await readJson(path);
+  profile.coverage = coverage;
+  profile.updatedAt = new Date().toISOString();
+  await writeJsonAtomic(path, profile);
+  return profile;
+}

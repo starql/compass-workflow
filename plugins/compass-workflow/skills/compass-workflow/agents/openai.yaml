@@ -1,6 +1,6 @@
 interface:
-  display_name: "罗盘工作流"
-  short_description: "长项目防失忆：基线、切片与漂移审计"
-  default_prompt: "使用罗盘工作流初始化或审计此项目，确认模块基线是否过期，并建议下一个安全切片。"
+  display_name: "罗盘"
+  short_description: "持续沉淀并可视化项目认知"
+  default_prompt: "使用 $compass-workflow 召回与当前任务相关的项目事实、关系和经验。"
 policy:
   allow_implicit_invocation: true
