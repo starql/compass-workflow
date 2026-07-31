@@ -77,6 +77,11 @@ check("最小闭环分发文件完整", () => {
     "plugins/compass-workflow/core/document-store.mjs",
     "plugins/compass-workflow/core/profile.mjs",
     "plugins/compass-workflow/core/validation.mjs",
+    "plugins/compass-workflow/core/record-fingerprint.mjs",
+    "plugins/compass-workflow/core/review-queue.mjs",
+    "plugins/compass-workflow/core/maintenance-candidates.mjs",
+    "plugins/compass-workflow/core/revision-store.mjs",
+    "plugins/compass-workflow/core/revision-doctor.mjs",
     "plugins/compass-workflow/core/relations.mjs",
     "plugins/compass-workflow/core/views.mjs",
     "plugins/compass-workflow/core/service.mjs",
@@ -104,6 +109,16 @@ check("最小闭环分发文件完整", () => {
     "tests/compass-v1.2/adapters-documents.test.mjs",
     "tests/compass-v1.2/skill-documents.test.mjs",
     "tests/compass-v1.2/real-acceptance.test.mjs",
+    "tests/compass-v1.3/review-queue.test.mjs",
+    "tests/compass-v1.3/maintenance-candidate-contract.test.mjs",
+    "tests/compass-v1.3/maintenance-confirmation.test.mjs",
+    "tests/compass-v1.3/maintenance-concurrency.test.mjs",
+    "tests/compass-v1.3/maintenance-fault-injection.test.mjs",
+    "tests/compass-v1.3/revision-store.test.mjs",
+    "tests/compass-v1.3/doctor-history.test.mjs",
+    "tests/compass-v1.3/adapters-maintenance.test.mjs",
+    "tests/compass-v1.3/mcp-maintenance.test.mjs",
+    "tests/compass-v1.3/skill-maintenance.test.mjs",
     "docs/product/modules/progressive-documents.md",
   ]);
   if (statSync(absolute("plugins/compass-workflow/mcp/dist/server.mjs")).size < 1_000) {
@@ -174,7 +189,12 @@ check("Core 与 CLI 保持零运行时依赖", () => {
     "plugins/compass-workflow/core/query.mjs",
     "plugins/compass-workflow/core/recall.mjs",
     "plugins/compass-workflow/core/record-schema.mjs",
+    "plugins/compass-workflow/core/record-fingerprint.mjs",
     "plugins/compass-workflow/core/relations.mjs",
+    "plugins/compass-workflow/core/review-queue.mjs",
+    "plugins/compass-workflow/core/maintenance-candidates.mjs",
+    "plugins/compass-workflow/core/revision-store.mjs",
+    "plugins/compass-workflow/core/revision-doctor.mjs",
     "plugins/compass-workflow/core/service.mjs",
     "plugins/compass-workflow/core/views.mjs",
     "plugins/compass-workflow/core/validation.mjs",
@@ -247,6 +267,27 @@ check("1.2 渐进式可视化文档已接入分发层", () => {
   }
 });
 
+check("1.3 可信认知维护闭环已接入分发层", () => {
+  const mcp = read("plugins/compass-workflow/mcp/src/server.mjs");
+  const cli = read("plugins/compass-workflow/scripts/compass-cli.mjs");
+  const skill = read("plugins/compass-workflow/skills/compass-workflow/SKILL.md");
+  for (const [tool, command] of [
+    ["get_review_queue", "review-queue"],
+    ["propose_record_maintenance", "propose-record-maintenance"],
+    ["list_record_maintenance_candidates", "list-record-maintenance-candidates"],
+    ["confirm_record_maintenance", "confirm-record-maintenance"],
+    ["reject_record_maintenance", "reject-record-maintenance"],
+    ["get_record_history", "record-history"],
+  ]) {
+    if (!mcp.includes(`name: "${tool}"`)) throw new Error(`MCP 缺少 1.3 工具：${tool}`);
+    if (!cli.includes(`"${command}"`)) throw new Error(`CLI 缺少 1.3 命令：${command}`);
+    if (!skill.includes(`\`${tool}\``)) throw new Error(`Skill 缺少 1.3 策略：${tool}`);
+  }
+  for (const phrase of ["有界复核队列", "用户明确确认", "不可变 revision", "跨任务"]) {
+    if (!skill.includes(phrase)) throw new Error(`Skill 缺少 1.3 维护契约：${phrase}`);
+  }
+});
+
 check("最小闭环方案已纳入仓库", () => {
   requirePaths([
     "docs/superpowers/plans/2026-07-30-compass-minimum-knowledge-visual-loop.md",
@@ -254,6 +295,8 @@ check("最小闭环方案已纳入仓库", () => {
     "docs/research/compass-v1.1-source-audit.md",
     "docs/research/compass-v1.2-cognitive-skeleton-source-audit.md",
     "docs/superpowers/plans/2026-07-30-compass-v1.2-progressive-visual-docs.md",
+    "docs/research/compass-v1.3-trusted-knowledge-maintenance-source-audit.md",
+    "docs/superpowers/plans/2026-07-31-compass-v1.3-trusted-knowledge-maintenance.md",
   ]);
 });
 

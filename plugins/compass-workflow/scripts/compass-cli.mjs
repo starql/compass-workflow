@@ -23,6 +23,12 @@ const commands = {
   "update-coverage": "updateCoverage",
   "upsert-project-module": "upsertProjectModule",
   "project-document": "projectDocument",
+  "review-queue": "getReviewQueue",
+  "propose-record-maintenance": "proposeRecordMaintenance",
+  "list-record-maintenance-candidates": "listRecordMaintenanceCandidates",
+  "confirm-record-maintenance": "confirmRecordMaintenance",
+  "reject-record-maintenance": "rejectRecordMaintenance",
+  "record-history": "recordHistory",
   doctor: "doctor",
   export: "exportData",
 };
@@ -35,6 +41,11 @@ function argument(name) {
 function assignArgument(input, key, name) {
   if (!process.argv.includes(name)) return;
   input[key] = argument(name);
+}
+
+function assignDecimalArgument(input, key, name) {
+  if (!process.argv.includes(name)) return;
+  input[key] = Number(argument(name));
 }
 
 async function readInput() {
@@ -59,6 +70,9 @@ try {
   assignArgument(input, "module", "--module");
   assignArgument(input, "moduleId", "--module-id");
   assignArgument(input, "id", "--id");
+  assignArgument(input, "recordId", "--record-id");
+  assignArgument(input, "cursor", "--cursor");
+  assignDecimalArgument(input, "limit", "--limit");
   if (process.argv.includes("--repair-locks")) input.repairLocks = true;
   const result = await new CompassService().run(action, input);
   process.stdout.write(`${JSON.stringify(result)}\n`);

@@ -3,6 +3,8 @@ import {
   CANDIDATE_EVENT_TYPES,
   CANDIDATE_SOURCE_TYPES,
   CANDIDATE_TARGET_KINDS,
+  VERIFICATION_REASONS,
+  VERIFICATION_STATUSES,
 } from "./constants.mjs";
 import { CompassError } from "./errors.mjs";
 
@@ -42,6 +44,7 @@ const fields = new Set([
   "from",
   "to",
   "candidate",
+  "history",
 ]);
 
 const candidateFields = new Set([
@@ -58,6 +61,7 @@ const candidateValueFields = new Set([
   "scoped",
 ]);
 const candidateSourceFields = new Set(["type", "reference"]);
+const historyFields = new Set(["managed", "complete", "earliestAvailableRevision"]);
 
 function isPlainObject(value) {
   return Boolean(value) && typeof value === "object" && !Array.isArray(value);
@@ -129,6 +133,38 @@ function validateEndpoint(endpoint, name) {
   }
 }
 
+function validateHistory(history) {
+  if (!isPlainObject(history)) throw new CompassError("invalid_input", "history 必须是对象。");
+  assertKnownFields(history, historyFields, "history");
+  if (history.managed !== true || typeof history.complete !== "boolean") {
+    throw new CompassError("invalid_input", "history 标记无效。");
+  }
+  if (!Number.isInteger(history.earliestAvailableRevision) || history.earliestAvailableRevision < 1) {
+    throw new CompassError("invalid_input", "history.earliestAvailableRevision 必须是正整数。");
+  }
+}
+
+function validateVerification(verification) {
+  if (!isPlainObject(verification) || !VERIFICATION_STATUSES.has(verification.status)) {
+    throw new CompassError("invalid_input", "verification.status 无效。");
+  }
+  if (verification.reason !== undefined && !VERIFICATION_REASONS.has(verification.reason)) {
+    throw new CompassError("invalid_input", "verification.reason 无效。");
+  }
+  if (verification.observedRevision !== undefined
+    && verification.observedRevision !== null
+    && (!Number.isInteger(verification.observedRevision) || verification.observedRevision < 1)) {
+    throw new CompassError("invalid_input", "verification.observedRevision 必须是正整数或 null。");
+  }
+  if (verification.requiresReconfirmation !== undefined
+    && typeof verification.requiresReconfirmation !== "boolean") {
+    throw new CompassError("invalid_input", "verification.requiresReconfirmation 必须是布尔值。");
+  }
+  if (verification.issues !== undefined && !Array.isArray(verification.issues)) {
+    throw new CompassError("invalid_input", "verification.issues 必须是数组。");
+  }
+}
+
 export function validateRecord(record) {
   for (const key of Object.keys(record)) if (!fields.has(key)) throw new CompassError("invalid_input", `记录包含未知字段：${key}`);
   for (const key of ["projectId", "title", "content", "authority", "lifecycle", "kind"]) {
@@ -146,6 +182,7 @@ export function validateRecord(record) {
   if (!Array.isArray(record.evidence) || !Array.isArray(record.provenance) || !Array.isArray(record.supersedes)) {
     throw new CompassError("invalid_input", "记录的 evidence、provenance 和 supersedes 必须是数组。");
   }
+  validateVerification(record.verification);
   if (record.kind === "relation") {
     if (!RELATION_TYPES.has(record.relationType)) throw new CompassError("invalid_input", "关系类型无效。");
     validateEndpoint(record.from, "from");
@@ -154,5 +191,6 @@ export function validateRecord(record) {
     throw new CompassError("invalid_input", "非关系记录不能包含关系字段。");
   }
   if (record.candidate !== undefined) validateCandidate(record);
+  if (record.history !== undefined) validateHistory(record.history);
   return record;
 }

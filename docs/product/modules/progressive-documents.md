@@ -39,6 +39,7 @@ manifest 保存 section 的来源指纹、输出指纹、依赖索引和待重�
 - 关系影响范围取 `scope.modules ∪ from.module ∪ to.module` 的新旧并集。
 - 整个权威快照、stale review、生成和 manifest 发布受同一 project state lock 保护。
 - canonical project/documents root、`lstat` 和 `realpath` 共同阻止符号链接与路径逃逸。
+- 正式记录经维护确认后，依据 recordId 的依赖索引标记受影响 section；下次读取文档时再局部重建，不后台生成。
 
 ## 交互边界
 

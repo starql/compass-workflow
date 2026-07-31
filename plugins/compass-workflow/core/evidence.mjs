@@ -5,6 +5,7 @@ import { realpath, stat } from "node:fs/promises";
 import { isAbsolute, relative, resolve, sep } from "node:path";
 import { promisify } from "node:util";
 import { CompassError } from "./errors.mjs";
+import { evidenceStateFingerprint } from "./record-fingerprint.mjs";
 
 const execFileAsync = promisify(execFile);
 
@@ -142,21 +143,51 @@ export async function refreshEvidenceGitMetadata(root, evidence = []) {
   return result;
 }
 
-export async function verifyEvidenceSnapshots(root, evidence = []) {
+export async function verifyEvidenceSnapshots(root, evidence = [], options = {}) {
   const issues = [];
+  const observed = [];
   for (const item of evidence) {
     if (!item?.path) continue;
     const inspected = await inspectPath(root, item.path, false);
     if (inspected.issue) {
       issues.push(inspected.issue);
+      observed.push({ path: item.path, issue: inspected.issue.type });
       continue;
     }
     if (item.fileHash && inspected.fileHash !== item.fileHash) {
       issues.push({ type: "content-changed", path: inspected.path });
     }
+    observed.push({
+      path: inspected.path,
+      expectedFileHash: item.fileHash ?? null,
+      observedFileHash: inspected.fileHash ?? null,
+    });
   }
+  const missing = issues.some((issue) => issue.type === "missing-path");
+  const unreadable = issues.some((issue) => issue.type === "unreadable-path" || issue.type === "invalid-path");
+  const changed = issues.some((issue) => issue.type === "content-changed");
+  const status = unreadable ? "unknown" : issues.length ? "stale" : "verified";
+  const reason = unreadable
+    ? "EvidenceUnreadable"
+    : missing
+      ? "FileMissing"
+      : changed
+        ? "FileHashChanged"
+        : "EvidenceMatches";
+  const message = unreadable
+    ? "当前无法读取证据路径"
+    : missing
+      ? "保存的证据路径不存在"
+      : changed
+        ? "保存证据与当前文件内容不一致"
+        : "证据与当前文件内容一致";
   return {
-    status: issues.length ? "stale" : "verified",
+    status,
+    reason,
+    message,
+    observedRevision: options.observedRevision ?? null,
+    observedEvidenceFingerprint: evidenceStateFingerprint(observed),
+    requiresReconfirmation: false,
     verifiedAt: new Date().toISOString(),
     issues,
   };

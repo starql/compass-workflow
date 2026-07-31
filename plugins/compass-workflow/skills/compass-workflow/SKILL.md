@@ -74,6 +74,29 @@ description: 仅当用户明确说“罗盘”或“compass workflow”，或当
 
 发现既有记录可能受代码变化影响时，调用 `review_stale`，不要直接覆盖旧证据。重新探查并确认后，再用相同记录 ID 显式更新。
 
+## 可信认知维护
+
+仅在本任务已经明确激活罗盘时，才处理已有正式事实或关系的复核、刷新、修订和退役。普通开发任务不得因此读取、提议或写入维护候选。
+
+用户要求“哪些认知需要复核”时，调用 `get_review_queue`。它返回按需派生的有界复核队列；只把其中的 `needs-review` 正式记录展示为待复核项。普通 1.1 候选仍通过 `list_candidates` 管理，不能混入维护队列。
+
+处理已有记录时遵循以下流程：
+
+1. 先实际探查代码和证据；不要仅依据文件哈希猜测新内容。
+2. 用户说“仍成立，只更新证据”时，调用 `propose_record_maintenance`，`action` 为 `refresh-evidence`。
+3. 用户要求修改既有记录时，调用 `propose_record_maintenance`，`action` 为 `revise-record`；用户要求退役既有记录时，`action` 为 `retire-record`，并写明理由。
+4. 对已知的 active 记录，提出 revise 或 retire 前必须先调用 `get_record_history`，取得 `currentRevision` 与 `currentFingerprint`；对 `needs-review` 记录也应以复核队列或历史返回的当前版本为准。
+5. 展示维护候选 ID、动作、目标 recordId、base revision 和状态。AI 只能提议，未经用户明确确认不得调用 `confirm_record_maintenance`；确认写入的正式记录保留不可变 revision 历史。
+6. 用户明确确认后调用 `confirm_record_maintenance`；用户明确拒绝后调用 `reject_record_maintenance`。冲突时说明 current head 已变化，并重新取得复核队列或 history 后再提议。
+
+维护候选不是新事实：没有明确 targetRecordId、用户表达的是新主题时，继续使用 `propose_knowledge` 的普通候选流程。不能把带普通 `candidate` 元数据的记录送入维护流程。
+
+跨任务继续处理时，先调用 `list_record_maintenance_candidates` 查询项目级维护候选，不依赖旧对话文本。需要审计某条记录的版本变化时调用 `get_record_history`，并传入明确的 targetKind。
+
+refresh/revise 的 evidence 只能引用实际查看过的项目相对路径；retire 可以补充支持退役判断的证据，但不要求不可读的旧路径仍存在。确认维护后仅说明受影响的文档；除非用户明确要求，绝不自动生成项目文档、关系图或地图。
+
+任何维护工具失败时，说明失败、当前记录未被确认的状态和可行的降级路径，但不得阻塞用户的普通开发任务。
+
 ## 覆盖观察与模块身份
 
 只在实际查看过项目内路径后调用 `update_coverage`：
@@ -107,6 +130,12 @@ description: 仅当用户明确说“罗盘”或“compass workflow”，或当
 | `list_candidates` | `list-candidates` |
 | `confirm_candidate` | `confirm-candidate` |
 | `reject_candidate` | `reject-candidate` |
+| `get_review_queue` | `review-queue` |
+| `propose_record_maintenance` | `propose-record-maintenance` |
+| `list_record_maintenance_candidates` | `list-record-maintenance-candidates` |
+| `confirm_record_maintenance` | `confirm-record-maintenance` |
+| `reject_record_maintenance` | `reject-record-maintenance` |
+| `get_record_history` | `record-history` |
 | `doctor` | `doctor` |
 
 CLI 输出与 MCP 一样使用 `{ ok, data | error, warnings, meta }` 信封。`ok: false` 时不得继续假设写入或地图生成已经成功。

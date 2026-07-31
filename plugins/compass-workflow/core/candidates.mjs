@@ -14,6 +14,12 @@ import { projectDir } from "./paths.mjs";
 import { assertSafeContent } from "./privacy.mjs";
 import { RELATION_TYPES, validateRecord } from "./record-schema.mjs";
 import { reconcileConflicts } from "./memories.mjs";
+import {
+  readRevisionSnapshot,
+  withHistoryMetadata,
+  writeCurrentRecord,
+  writeRevisionSnapshot,
+} from "./revision-store.mjs";
 
 const valueFields = [
   "futureUseful",
@@ -339,7 +345,7 @@ export async function listCandidateRecords(projectId, home) {
 }
 
 export async function confirmCandidateRecord(projectId, id, root, home) {
-  const { record } = await findRecord(projectId, id, home);
+  let { record } = await findRecord(projectId, id, home);
   if (!record.candidate && record.lifecycle === "active") return record;
   if (!record.candidate || !["candidate", "needs-review"].includes(record.lifecycle)) {
     throw new CompassError("invalid_input", "该记录不是可确认的候选。", { id });
@@ -360,14 +366,59 @@ export async function confirmCandidateRecord(projectId, id, root, home) {
     if (verification.status !== "verified") {
       throw new CompassError("invalid_input", "事实和关系候选的证据已失效，不能确认。", { id, verification });
     }
+    const existingSnapshot = await readRevisionSnapshot(
+      projectId,
+      record.kind,
+      record.id,
+      record.revision,
+      home,
+      { required: false },
+    );
+    if (existingSnapshot) {
+      if (existingSnapshot.change.action !== "confirm-candidate" || existingSnapshot.record.candidate) {
+        throw new CompassError("store_corrupt", "候选转正 revision 与既有快照冲突。", {
+          id,
+          revision: record.revision,
+        });
+      }
+      await writeCurrentRecord(projectId, record.kind, record.id, existingSnapshot.record, home);
+      return existingSnapshot.record;
+    }
     record.authority = "evidence-supported";
     record.lifecycle = "active";
-    record.verification = verification;
+    record.verification = {
+      ...verification,
+      observedRevision: record.revision,
+      requiresReconfirmation: false,
+      lastTransitionAt: now,
+    };
   }
   delete record.candidate;
   record.updatedAt = now;
+  if (record.kind !== "experience") {
+    record = withHistoryMetadata(record, {
+      complete: true,
+      earliestAvailableRevision: record.revision,
+    });
+  }
   validateRecord(record);
-  await writeJsonAtomic(recordPath(projectId, record, home), record);
+  if (record.kind === "experience") {
+    await writeJsonAtomic(recordPath(projectId, record, home), record);
+  } else {
+    await writeRevisionSnapshot(
+      projectId,
+      record.kind,
+      record,
+      null,
+      {
+        action: "confirm-candidate",
+        source: record.provenance?.at(-1) || null,
+        confirmedAt: now,
+      },
+      home,
+    );
+    await writeCurrentRecord(projectId, record.kind, record.id, record, home);
+  }
   return record;
 }
 

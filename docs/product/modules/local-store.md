@@ -14,6 +14,8 @@
 - JSON 损坏检测；
 - 记录枚举；
 - doctor 和导出的底层能力。
+- 正式事实和关系的不可变 revision snapshot；
+- 维护候选的项目级持久化与跨任务查询。
 
 ## 公开能力
 
@@ -34,6 +36,8 @@ inspect_store
 5. 原子替换目标；
 6. 释放锁；
 7. 清理临时文件。
+
+正式维护先发布不可变 snapshot，再切换 current head；进程中断不会让 current head 指向不存在的 revision。未被 current head 父链引用的孤立 snapshot 只作为诊断警告，后续 revision 会跳过已占用编号继续写入。
 
 普通写入不得静默抢占陈旧锁。只有显式 doctor 修复动作可以在确认过期后清理。
 

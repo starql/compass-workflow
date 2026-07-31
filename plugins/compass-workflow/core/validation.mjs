@@ -1,4 +1,10 @@
 import { CompassError } from "./errors.mjs";
+import {
+  MAINTENANCE_ACTIONS,
+  MAINTENANCE_STATUSES,
+} from "./maintenance-candidates.mjs";
+
+export const MAINTENANCE_TARGET_KINDS = new Set(["baseline-fact", "relation"]);
 
 function object(value, name) {
   if (!value || typeof value !== "object" || Array.isArray(value)) {
@@ -14,6 +20,25 @@ function string(value, name, options = {}) {
 
 function optionalString(value, name) {
   if (value !== undefined) string(value, name);
+}
+
+function positiveInteger(value, name, options = {}) {
+  if (value === undefined && options.optional) return;
+  if (!Number.isInteger(value) || value < 1) {
+    throw new CompassError("invalid_input", `${name} 必须是正整数。`);
+  }
+}
+
+function pagination(input) {
+  positiveInteger(input.limit, "limit", { optional: true });
+  if (input.limit !== undefined && input.limit > 50) {
+    throw new CompassError("invalid_input", "limit 必须是 1 到 50 的整数。");
+  }
+  optionalString(input.cursor, "cursor");
+}
+
+function validateExpectedRevision(input) {
+  positiveInteger(input.expectedRevision, "expectedRevision", { optional: true });
 }
 
 function stringArray(value, name) {
@@ -56,10 +81,65 @@ function validateProjectDocument(input) {
   optionalString(input.module, "module");
 }
 
+function validateReviewQueue(input) {
+  string(input.cwd, "cwd");
+  optionalString(input.query, "query");
+  optionalString(input.module, "module");
+  pagination(input);
+}
+
+function validateMaintenanceProposal(input) {
+  string(input.cwd, "cwd");
+  if (!MAINTENANCE_TARGET_KINDS.has(input.targetKind)) {
+    throw new CompassError("invalid_input", "targetKind 无效。");
+  }
+  string(input.targetRecordId, "targetRecordId");
+  if (!MAINTENANCE_ACTIONS.has(input.action)) {
+    throw new CompassError("invalid_input", "维护动作无效。");
+  }
+  positiveInteger(input.baseRevision, "baseRevision");
+  string(input.baseFingerprint, "baseFingerprint");
+  object(input.proposal, "proposal");
+  string(input.reasoning, "reasoning");
+  object(input.source, "source");
+}
+
+function validateMaintenanceCandidates(input) {
+  string(input.cwd, "cwd");
+  optionalString(input.id, "id");
+  optionalString(input.targetRecordId, "targetRecordId");
+  if (input.status !== undefined && !MAINTENANCE_STATUSES.has(input.status)) {
+    throw new CompassError("invalid_input", "维护候选状态无效。");
+  }
+  pagination(input);
+}
+
+function validateMaintenanceCandidateMutation(input) {
+  string(input.cwd, "cwd");
+  string(input.id, "id");
+}
+
+function validateRecordHistory(input) {
+  string(input.cwd, "cwd");
+  if (!MAINTENANCE_TARGET_KINDS.has(input.targetKind)) {
+    throw new CompassError("invalid_input", "targetKind 无效。");
+  }
+  string(input.recordId, "recordId");
+  pagination(input);
+}
+
 const validators = {
   updateCoverage: validateUpdateCoverage,
   upsertProjectModule: validateProjectModule,
   projectDocument: validateProjectDocument,
+  upsertBaseline: validateExpectedRevision,
+  upsertRelation: validateExpectedRevision,
+  getReviewQueue: validateReviewQueue,
+  proposeRecordMaintenance: validateMaintenanceProposal,
+  listRecordMaintenanceCandidates: validateMaintenanceCandidates,
+  confirmRecordMaintenance: validateMaintenanceCandidateMutation,
+  rejectRecordMaintenance: validateMaintenanceCandidateMutation,
+  recordHistory: validateRecordHistory,
 };
 
 export function validateCompassAction(action, input) {

@@ -29,6 +29,22 @@ export const CANDIDATE_SOURCE_TYPES = new Set([
   "code-change",
   "verification",
 ]);
+export const VERIFICATION_STATUSES = new Set([
+  "verified",
+  "stale",
+  "unknown",
+  "unverified",
+  "not-applicable",
+]);
+export const VERIFICATION_REASONS = new Set([
+  "EvidenceMatches",
+  "FileHashChanged",
+  "FileMissing",
+  "EvidenceUnreadable",
+  "RequiresReconfirmation",
+  "NoEvidence",
+  "NotApplicable",
+]);
 export const ERROR_CODES = new Set([
   "invalid_input",
   "project_not_found",
@@ -36,6 +52,7 @@ export const ERROR_CODES = new Set([
   "record_not_found",
   "module_identity_conflict",
   "conflict_detected",
+  "revision_conflict",
   "sensitive_content",
   "store_busy",
   "store_corrupt",

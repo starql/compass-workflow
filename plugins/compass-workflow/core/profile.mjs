@@ -117,6 +117,13 @@ export async function canonicalProjectRoot(projectId, home) {
   return ensureSafeDirectory(projectsRoot, projectId);
 }
 
+export async function ensureProjectSubdirectory(projectId, home, name) {
+  if (typeof name !== "string" || !/^[a-z][a-z0-9-]*$/.test(name)) {
+    throw new CompassError("invalid_input", "项目存储子目录名称无效。");
+  }
+  return ensureSafeDirectory(await canonicalProjectRoot(projectId, home), name);
+}
+
 async function acquireStateLock(projectId, home) {
   const root = await canonicalProjectRoot(projectId, home);
   const path = join(root, ".state.lock");

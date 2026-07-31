@@ -194,6 +194,46 @@ async function readManifest(documentsRoot, projectId) {
   }
 }
 
+/**
+ * 只读查询已生成文档的 source key 依赖；不存在或不可用的清单不影响主流程。
+ */
+export async function readDocumentDependencies(projectId, sourceKeys, home) {
+  const requested = [...new Set((sourceKeys || []).filter((key) => typeof key === "string" && key))]
+    .sort(compareCodePoints);
+  const manifestPath = join(projectDir(projectId, home), "derived", "documents", "manifest.json");
+  const unavailable = () => ({
+    dependencies: Object.fromEntries(requested.map((key) => [key, []])),
+    warnings: [{
+      code: "document_dependency_unavailable",
+      message: "派生文档依赖清单不可用，已省略受影响文档提示。",
+    }],
+  });
+  try {
+    const entry = await readEntry(manifestPath);
+    if (!entry || entry.isSymbolicLink() || !entry.isFile()) return unavailable();
+    const manifest = JSON.parse(await readFile(manifestPath, "utf8"));
+    if (
+      manifest?.schemaVersion !== MANIFEST_SCHEMA_VERSION
+      || manifest?.projectId !== projectId
+      || !manifest?.dependencies
+      || typeof manifest.dependencies !== "object"
+      || Array.isArray(manifest.dependencies)
+    ) {
+      return unavailable();
+    }
+    const dependencies = {};
+    for (const key of requested) {
+      const sectionIds = manifest.dependencies[key];
+      if (sectionIds !== undefined && !Array.isArray(sectionIds)) return unavailable();
+      dependencies[key] = [...new Set((sectionIds || []).filter((id) => typeof id === "string" && id))]
+        .sort(compareCodePoints);
+    }
+    return { dependencies, warnings: [] };
+  } catch {
+    return unavailable();
+  }
+}
+
 function normalizeSections(sections) {
   if (!Array.isArray(sections) || !sections.length) {
     throw new CompassError("invalid_input", "至少需要一个派生文档 section。");

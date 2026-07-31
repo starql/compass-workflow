@@ -14,6 +14,21 @@ import {
   refreshEvidenceGitMetadata,
   verifyEvidenceSnapshots,
 } from "./evidence.mjs";
+import {
+  allocateNextRevision,
+  createInitialRevisionSnapshot,
+  ensureBaseSnapshot,
+  withHistoryMetadata,
+  writeRevisionSnapshot,
+} from "./revision-store.mjs";
+
+function assertNoManagedFields(input) {
+  for (const field of ["revision", "createdAt", "history"]) {
+    if (Object.hasOwn(input, field)) {
+      throw new CompassError("invalid_input", `基线事实的 ${field} 由 Core 管理。`);
+    }
+  }
+}
 
 function recordPath(projectId, id, home) {
   return join(projectDir(projectId, home), "baseline", `${id}.json`);
@@ -29,19 +44,53 @@ async function readExisting(projectId, id, home) {
   }
 }
 
+function assertExpectedRevision(input, existing) {
+  if (input.expectedRevision === undefined) return;
+  if (input.expectedRevision !== existing?.revision) {
+    throw new CompassError("revision_conflict", "基线事实 revision 已变化。", {
+      targetRecordId: input.id,
+      expectedRevision: input.expectedRevision,
+      actualRevision: existing?.revision ?? null,
+    });
+  }
+}
+
 export async function upsertBaselineFact(projectId, input, root, home) {
   if (!input?.title || !input?.content) throw new CompassError("invalid_input", "基线事实需要 title 和 content。");
+  assertNoManagedFields(input);
   assertSafeContent(input);
   if (input.id && !/^[A-Za-z0-9_-]+$/.test(input.id)) throw new CompassError("invalid_input", "基线事实 ID 无效。");
   const existing = await readExisting(projectId, input.id, home);
+  assertExpectedRevision(input, existing);
   const evidence = await captureEvidenceSnapshots(root, input.evidence ?? existing?.evidence ?? []);
   const authority = input.authority || existing?.authority || (evidence.length ? "evidence-supported" : "ai-inferred");
   const lifecycle = input.lifecycle || (authority === "ai-inferred" ? "candidate" : "active");
   if (lifecycle !== "candidate" && !input.candidate && !evidence.length) {
     throw new CompassError("invalid_input", "正式基线事实必须包含证据。");
   }
+  const formal = !input.candidate && lifecycle !== "candidate";
+  const existingFormal = existing && !existing.candidate && existing.lifecycle !== "candidate";
+  if (existingFormal) await ensureBaseSnapshot(projectId, "baseline-fact", existing, home);
+  const revision = existing
+    ? formal
+      ? (await allocateNextRevision(projectId, "baseline-fact", existing, home)).nextRevision
+      : (existing.revision || 0) + 1
+    : 1;
   const now = new Date().toISOString();
-  const record = validateRecord({
+  const defaultVerification = evidence.length
+    ? await verifyEvidenceSnapshots(root, evidence, { observedRevision: revision })
+    : {
+        status: "unverified",
+        reason: "NoEvidence",
+        message: "记录没有可验证的文件证据。",
+        observedRevision: revision,
+        observedEvidenceFingerprint: null,
+        requiresReconfirmation: false,
+        verifiedAt: null,
+        lastTransitionAt: now,
+        issues: [],
+      };
+  let record = validateRecord({
     schemaVersion: SCHEMA_VERSION,
     id: input.id || `base_${randomUUID().replaceAll("-", "").slice(0, 20)}`,
     projectId,
@@ -53,20 +102,55 @@ export async function upsertBaselineFact(projectId, input, root, home) {
     lifecycle,
     evidence,
     provenance: input.provenance || existing?.provenance || [],
-    verification: input.verification || {
-      status: evidence.length ? "verified" : "unverified",
-      verifiedAt: evidence.length ? now : null,
-      issues: [],
-    },
+    verification: input.verification || defaultVerification,
     sensitivity: "normal",
-    revision: input.revision || (existing ? (existing.revision || 0) + 1 : 1),
+    revision,
     supersedes: input.supersedes || existing?.supersedes || [],
-    createdAt: input.createdAt || existing?.createdAt || now,
+    createdAt: existing?.createdAt || now,
     updatedAt: now,
     ...(input.candidate ? { candidate: input.candidate } : {}),
   });
   const dir = join(projectDir(projectId, home), "baseline");
   await mkdir(dir, { recursive: true });
+  if (formal && !existing) {
+    record = (await createInitialRevisionSnapshot(
+      projectId,
+      "baseline-fact",
+      record,
+      { action: "create-record" },
+      home,
+    )).record;
+  } else if (formal && existingFormal) {
+    record = withHistoryMetadata(record, {
+      complete: existing.history?.managed === true ? existing.history.complete : false,
+      earliestAvailableRevision: existing.history?.managed === true
+        ? existing.history.earliestAvailableRevision
+        : existing.revision,
+    });
+    validateRecord(record);
+    await writeRevisionSnapshot(
+      projectId,
+      "baseline-fact",
+      record,
+      existing.revision,
+      { action: "direct-update" },
+      home,
+    );
+  } else if (formal && existing) {
+    record = withHistoryMetadata(record, {
+      complete: true,
+      earliestAvailableRevision: revision,
+    });
+    validateRecord(record);
+    await writeRevisionSnapshot(
+      projectId,
+      "baseline-fact",
+      record,
+      null,
+      { action: "direct-update" },
+      home,
+    );
+  }
   await writeJsonAtomic(join(dir, `${record.id}.json`), record);
   return record;
 }
@@ -93,8 +177,10 @@ export async function verifyBaselineFact(projectId, id, root, home) {
   const before = semanticRecord(record);
   const previousLifecycle = record.lifecycle;
   const previousVerification = record.verification;
-  const verification = await verifyEvidenceSnapshots(root, record.evidence);
-  if (verification.status === "stale") {
+  const verification = await verifyEvidenceSnapshots(root, record.evidence, {
+    observedRevision: record.revision ?? null,
+  });
+  if (verification.status === "stale" || verification.status === "unknown") {
     record.lifecycle = "needs-review";
     record.verification = verification;
   } else {
@@ -103,7 +189,13 @@ export async function verifyBaselineFact(projectId, id, root, home) {
       record.lifecycle = "needs-review";
       record.verification = {
         status: "stale",
+        reason: "RequiresReconfirmation",
+        message: "证据已恢复匹配，仍需人工重新确认。",
+        observedRevision: verification.observedRevision,
+        observedEvidenceFingerprint: verification.observedEvidenceFingerprint,
+        requiresReconfirmation: true,
         verifiedAt: verification.verifiedAt,
+        lastTransitionAt: previousVerification?.lastTransitionAt || verification.verifiedAt,
         issues: previousVerification?.issues?.length
           ? previousVerification.issues
           : [{ type: "requires-reconfirmation" }],
@@ -111,6 +203,12 @@ export async function verifyBaselineFact(projectId, id, root, home) {
     } else {
       record.verification = verification;
     }
+  }
+  if (
+    previousVerification?.status !== record.verification.status
+    || previousVerification?.reason !== record.verification.reason
+  ) {
+    record.verification.lastTransitionAt = verification.verifiedAt;
   }
   const next = semanticRecord(record);
   if (canonicalJson(before) === canonicalJson(next)) return record;
@@ -123,6 +221,8 @@ function semanticRecord(record) {
   const value = structuredClone(record);
   delete value.updatedAt;
   if (value.verification) delete value.verification.verifiedAt;
+  if (value.verification) delete value.verification.lastTransitionAt;
+  if (value.verification) delete value.verification.message;
   return value;
 }
 

@@ -6,7 +6,10 @@ import {
   ListToolsRequestSchema,
 } from "@modelcontextprotocol/sdk/types.js";
 import { PRODUCT_VERSION } from "../../core/constants.mjs";
+import { MAINTENANCE_ACTIONS, MAINTENANCE_STATUSES } from "../../core/maintenance-candidates.mjs";
+import { RELATION_TYPES } from "../../core/record-schema.mjs";
 import { CompassService } from "../../core/service.mjs";
+import { MAINTENANCE_TARGET_KINDS } from "../../core/validation.mjs";
 
 const endpointSchema = {
   type: "object",
@@ -44,6 +47,16 @@ const evidenceSchema = {
     required: ["path"],
     additionalProperties: true,
   },
+};
+
+const relationTypeSchema = {
+  type: "string",
+  enum: [...RELATION_TYPES],
+};
+
+const maintenanceTargetKindSchema = {
+  type: "string",
+  enum: [...MAINTENANCE_TARGET_KINDS],
 };
 
 const candidateTargetKindSchema = {
@@ -159,6 +172,7 @@ const tools = [
       },
       evidence: evidenceSchema,
       provenance: { type: "array", items: { type: "object" } },
+      expectedRevision: { type: "integer", minimum: 1 },
     }, ["cwd", "title", "content"]),
   },
   {
@@ -170,20 +184,7 @@ const tools = [
       id: { type: "string" },
       title: { type: "string" },
       content: { type: "string" },
-      relationType: {
-        type: "string",
-        enum: [
-          "contains",
-          "depends-on",
-          "calls",
-          "reads",
-          "writes",
-          "triggers",
-          "transitions-to",
-          "verifies",
-          "explains",
-        ],
-      },
+      relationType: relationTypeSchema,
       from: endpointSchema,
       to: endpointSchema,
       scope: scopeSchema,
@@ -197,6 +198,7 @@ const tools = [
       },
       evidence: evidenceSchema,
       provenance: { type: "array", items: { type: "object" } },
+      expectedRevision: { type: "integer", minimum: 1 },
     }, ["cwd", "relationType", "from", "to"]),
   },
   {
@@ -223,20 +225,7 @@ const tools = [
       evidence: evidenceSchema,
       source: candidateSourceSchema,
       value: candidateValueSchema,
-      relationType: {
-        type: "string",
-        enum: [
-          "contains",
-          "depends-on",
-          "calls",
-          "reads",
-          "writes",
-          "triggers",
-          "transitions-to",
-          "verifies",
-          "explains",
-        ],
-      },
+      relationType: relationTypeSchema,
       from: endpointSchema,
       to: endpointSchema,
     }, [
@@ -329,6 +318,92 @@ const tools = [
     }, ["cwd"]),
   },
   {
+    name: "get_review_queue",
+    description: "读取需要维护的正式项目认知复核队列。",
+    action: "getReviewQueue",
+    coreValidation: true,
+    inputSchema: objectSchema({
+      cwd: { type: "string", minLength: 1 },
+      query: { type: "string" },
+      module: { type: "string" },
+      limit: { type: "integer", minimum: 1, maximum: 50 },
+      cursor: { type: "string" },
+    }, ["cwd"]),
+  },
+  {
+    name: "propose_record_maintenance",
+    description: "为正式事实或关系提出待用户确认的维护候选。",
+    action: "proposeRecordMaintenance",
+    coreValidation: true,
+    inputSchema: objectSchema({
+      cwd: { type: "string", minLength: 1 },
+      targetKind: maintenanceTargetKindSchema,
+      targetRecordId: { type: "string", minLength: 1 },
+      action: { type: "string", enum: [...MAINTENANCE_ACTIONS] },
+      baseRevision: { type: "integer", minimum: 1 },
+      baseFingerprint: { type: "string", minLength: 1 },
+      proposal: { type: "object" },
+      reasoning: { type: "string", minLength: 1 },
+      source: { type: "object" },
+    }, [
+      "cwd",
+      "targetKind",
+      "targetRecordId",
+      "action",
+      "baseRevision",
+      "baseFingerprint",
+      "proposal",
+      "reasoning",
+      "source",
+    ]),
+  },
+  {
+    name: "list_record_maintenance_candidates",
+    description: "列出项目级维护候选，可按候选、目标和状态筛选。",
+    action: "listRecordMaintenanceCandidates",
+    coreValidation: true,
+    inputSchema: objectSchema({
+      cwd: { type: "string", minLength: 1 },
+      id: { type: "string", minLength: 1 },
+      targetRecordId: { type: "string", minLength: 1 },
+      status: { type: "string", enum: [...MAINTENANCE_STATUSES] },
+      limit: { type: "integer", minimum: 1, maximum: 50 },
+      cursor: { type: "string" },
+    }, ["cwd"]),
+  },
+  {
+    name: "confirm_record_maintenance",
+    description: "确认维护候选并写入新的正式记录版本。",
+    action: "confirmRecordMaintenance",
+    coreValidation: true,
+    inputSchema: objectSchema({
+      cwd: { type: "string", minLength: 1 },
+      id: { type: "string", minLength: 1 },
+    }, ["cwd", "id"]),
+  },
+  {
+    name: "reject_record_maintenance",
+    description: "拒绝维护候选，保留审计记录。",
+    action: "rejectRecordMaintenance",
+    coreValidation: true,
+    inputSchema: objectSchema({
+      cwd: { type: "string", minLength: 1 },
+      id: { type: "string", minLength: 1 },
+    }, ["cwd", "id"]),
+  },
+  {
+    name: "get_record_history",
+    description: "按记录类型读取当前正式认知的有界版本历史。",
+    action: "recordHistory",
+    coreValidation: true,
+    inputSchema: objectSchema({
+      cwd: { type: "string", minLength: 1 },
+      targetKind: maintenanceTargetKindSchema,
+      recordId: { type: "string", minLength: 1 },
+      limit: { type: "integer", minimum: 1, maximum: 50 },
+    }, ["cwd", "targetKind", "recordId"]),
+  },
+  {
     name: "doctor",
     description: "检查罗盘本地存储和当前项目状态。",
     action: "doctor",
@@ -356,7 +431,10 @@ function validateInput(tool, input) {
 function validateSchema(schema, value, path) {
   const types = Array.isArray(schema.type) ? schema.type : [schema.type];
   const actualType = value === null ? "null" : Array.isArray(value) ? "array" : typeof value;
-  if (schema.type && !types.includes(actualType)) {
+  const typeMatches = types.some((type) => (
+    type === actualType || (type === "integer" && Number.isInteger(value))
+  ));
+  if (schema.type && !typeMatches) {
     throw new Error(`${path} 的类型必须是 ${types.join(" 或 ")}。`);
   }
 
@@ -366,6 +444,14 @@ function validateSchema(schema, value, path) {
 
   if (actualType === "string" && schema.minLength && value.length < schema.minLength) {
     throw new Error(`${path} 不能为空。`);
+  }
+
+  if (typeof value === "number" && schema.minimum !== undefined && value < schema.minimum) {
+    throw new Error(`${path} 不能小于 ${schema.minimum}。`);
+  }
+
+  if (typeof value === "number" && schema.maximum !== undefined && value > schema.maximum) {
+    throw new Error(`${path} 不能大于 ${schema.maximum}。`);
   }
 
   if (actualType === "array" && schema.items) {

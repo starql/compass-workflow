@@ -12,7 +12,7 @@
 
 罗盘不接管当前任务的计划、实施、测试和提交。Codex 负责行动，罗盘负责让每次行动都能继承已有认知，并让新的可靠理解继续沉淀。
 
-> 1.0 最小认知可视化闭环已经封板，1.1 补齐了候选学习闭环。1.2.0 渐进式可视化文档已经发布：真实使用形成的事实、关系、经验、候选和覆盖观察会派生为项目总览与模块认知页，并按受影响 section 局部重建。
+> 1.0 最小认知可视化闭环、1.1 候选学习闭环与 1.2.0 渐进式可视化文档已经发布。当前源码已实现 1.3 的可信认知维护闭环，待统一发版：对待复核事实和关系按需生成有界队列，经用户确认后保存不可变 revision，并惰性更新受影响文档。
 
 ## 一句话愿景
 
@@ -45,8 +45,10 @@
 → 下一次任务通过 documentHints 按需恢复相关模块骨架
 → 代码证据变化
 → 相关事实与关系进入待复查
-→ 重新探查并更新认知
-→ 地图增量重建
+→ 按需进入有界复核队列
+→ AI 提议刷新证据、修订内容或退役记录
+→ 用户确认后写入不可变 revision
+→ 受影响文档惰性局部重建
 → 后续任务再次召回
 ```
 
@@ -65,6 +67,10 @@
 - 可删除重建的项目总览、模块认知页和确定性 Mermaid 骨架；
 - source/output 指纹、依赖索引、局部重建和派生输出篡改恢复；
 - brief 的有界 `documentHints` 与文档导航；
+- 从正式 `needs-review` 记录按需派生的有界复核队列；
+- 刷新证据、修订内容、退役记录三类维护候选，以及跨任务候选查询；
+- 用户确认门槛、基础 revision / 指纹冲突保护与不可变 revision 历史；
+- 维护确认后通过既有依赖索引惰性局部更新受影响文档；
 - “罗盘 / 记住 / 查看”编排 Skill；
 - 共享 Core 的 CLI 和 bundled MCP；
 - 覆盖保存、候选审核、召回、失效、重建及 MCP/CLI 调用的契约测试。
@@ -73,11 +79,11 @@
 
 - 候选触发信号和价值门槛的真实项目调优；
 - 关系图之外的流程图、时序图、状态图、决策视图和变更视图；
-- 更完整的事实修订、关系冲突和失效传播；
+- 经验记录的统一 revision 历史与更完整的关系冲突治理；
 - 大型项目中的召回排序、地图裁剪和性能验证；
 - 跨环境安装与分发验收。
 
-1.0 方案见 [Compass 最小认知可视化闭环实施方案](docs/superpowers/plans/2026-07-30-compass-minimum-knowledge-visual-loop.md)，1.1 方案见 [Compass 1.1 增量候选学习实施方案](docs/superpowers/plans/2026-07-30-compass-v1.1-candidate-learning.md)，1.2 方案见 [Compass 1.2 渐进式可视化文档底座实施方案](docs/superpowers/plans/2026-07-30-compass-v1.2-progressive-visual-docs.md)。
+1.0 方案见 [Compass 最小认知可视化闭环实施方案](docs/superpowers/plans/2026-07-30-compass-minimum-knowledge-visual-loop.md)，1.1 方案见 [Compass 1.1 增量候选学习实施方案](docs/superpowers/plans/2026-07-30-compass-v1.1-candidate-learning.md)，1.2 方案见 [Compass 1.2 渐进式可视化文档底座实施方案](docs/superpowers/plans/2026-07-30-compass-v1.2-progressive-visual-docs.md)，1.3 方案见 [Compass 1.3 可信认知维护实施方案](docs/superpowers/plans/2026-07-31-compass-v1.3-trusted-knowledge-maintenance.md)。
 
 ## 为什么需要罗盘
 
