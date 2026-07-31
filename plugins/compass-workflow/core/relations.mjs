@@ -4,9 +4,15 @@ import { join } from "node:path";
 import { readJson, writeJsonAtomic } from "./atomic-store.mjs";
 import { SCHEMA_VERSION } from "./constants.mjs";
 import { CompassError } from "./errors.mjs";
-import { captureEvidenceSnapshots, verifyEvidenceSnapshots } from "./evidence.mjs";
+import {
+  captureEvidenceSnapshots,
+  refreshEvidenceGitMetadata,
+  verifyEvidenceSnapshots,
+} from "./evidence.mjs";
 import { projectDir } from "./paths.mjs";
+import { canonicalJson } from "./profile.mjs";
 import { assertSafeContent } from "./privacy.mjs";
+import { matchesRecordQuery } from "./query.mjs";
 import { validateRecord } from "./record-schema.mjs";
 
 function normalize(value) {
@@ -70,7 +76,7 @@ export async function upsertRelationRecord(projectId, input, root, home) {
   const evidence = await captureEvidenceSnapshots(root, input.evidence ?? existing?.evidence ?? []);
   const authority = input.authority || existing?.authority || (evidence.length ? "evidence-supported" : "ai-inferred");
   const lifecycle = input.lifecycle || (authority === "ai-inferred" ? "candidate" : "active");
-  if (lifecycle !== "candidate" && !evidence.length) {
+  if (lifecycle !== "candidate" && !input.candidate && !evidence.length) {
     throw new CompassError("invalid_input", "正式关系必须包含证据。");
   }
   const now = new Date().toISOString();
@@ -104,6 +110,7 @@ export async function upsertRelationRecord(projectId, input, root, home) {
     relationType: input.relationType,
     from,
     to,
+    ...(input.candidate ? { candidate: input.candidate } : {}),
   });
   const dir = join(projectDir(projectId, home), "relations");
   await mkdir(dir, { recursive: true });
@@ -122,7 +129,6 @@ export async function searchRelationRecords(projectId, query = "", home, options
     if (error.code === "ENOENT") return [];
     throw error;
   }
-  const needle = normalize(query).toLowerCase();
   const moduleName = normalize(options.module).toLowerCase();
   return records.filter((item) => {
     if (!options.includeInactive && !["active", "candidate", "needs-review"].includes(item.lifecycle)) return false;
@@ -131,11 +137,10 @@ export async function searchRelationRecords(projectId, query = "", home, options
       item.to?.module,
       ...(item.scope?.modules || []),
     ].some((value) => normalize(value).toLowerCase() === moduleName)) return false;
-    if (!needle) return true;
-    return [
+    return matchesRecordQuery(item, query, [
+      item.relationType,
       item.title,
       item.content,
-      item.relationType,
       item.from?.key,
       item.from?.label,
       item.from?.module,
@@ -144,9 +149,7 @@ export async function searchRelationRecords(projectId, query = "", home, options
       item.to?.label,
       item.to?.module,
       item.to?.path,
-      ...(item.scope?.modules || []),
-      ...(item.scope?.paths || []),
-    ].some((value) => normalize(value).toLowerCase().includes(needle));
+    ]);
   });
 }
 
@@ -157,27 +160,39 @@ export async function verifyRelationRecord(projectId, id, root, home) {
     throw error;
   });
   if (!(record.evidence || []).some((item) => item?.path)) return record;
+  const before = semanticRecord(record);
   const previousLifecycle = record.lifecycle;
   const previousVerification = record.verification;
   const verification = await verifyEvidenceSnapshots(root, record.evidence);
   if (verification.status === "stale") {
     record.lifecycle = "needs-review";
     record.verification = verification;
-  } else if (previousLifecycle === "needs-review") {
-    record.lifecycle = "needs-review";
-    record.verification = {
-      status: "stale",
-      verifiedAt: verification.verifiedAt,
-      issues: previousVerification?.issues?.length
-        ? previousVerification.issues
-        : [{ type: "requires-reconfirmation" }],
-    };
   } else {
-    record.verification = verification;
+    record.evidence = await refreshEvidenceGitMetadata(root, record.evidence);
+    if (previousLifecycle === "needs-review") {
+      record.lifecycle = "needs-review";
+      record.verification = {
+        status: "stale",
+        verifiedAt: verification.verifiedAt,
+        issues: previousVerification?.issues?.length
+          ? previousVerification.issues
+          : [{ type: "requires-reconfirmation" }],
+      };
+    } else {
+      record.verification = verification;
+    }
   }
+  if (canonicalJson(before) === canonicalJson(semanticRecord(record))) return record;
   record.updatedAt = new Date().toISOString();
   await writeJsonAtomic(path, record);
   return record;
+}
+
+function semanticRecord(record) {
+  const value = structuredClone(record);
+  delete value.updatedAt;
+  if (value.verification) delete value.verification.verifiedAt;
+  return value;
 }
 
 export async function reviewRelationRecords(projectId, root, home) {

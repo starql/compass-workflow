@@ -34,6 +34,7 @@ function fingerprintRecord(record) {
     relationType: record.relationType,
     from: record.from,
     to: record.to,
+    candidate: record.candidate,
   };
 }
 
@@ -70,9 +71,10 @@ function statusLabel(lifecycle) {
 }
 
 function statusWeight(lifecycle) {
-  if (lifecycle === "needs-review") return 3;
-  if (lifecycle === "candidate") return 2;
-  return 1;
+  if (lifecycle === "active") return 3;
+  if (lifecycle === "needs-review") return 2;
+  if (lifecycle === "candidate") return 1;
+  return 0;
 }
 
 function renderMermaid(relations) {
@@ -138,7 +140,13 @@ function renderUnknowns(profile, relations) {
   return [
     "## 未知区域",
     "",
-    ...(unknowns.length ? unknowns.map((item) => `- ${String(item)}`) : ["- 暂无明确记录的未知区域。"]),
+    ...(unknowns.length ? unknowns.map((item) => {
+      if (item && typeof item === "object") {
+        const status = item.status === "resolved" ? "已解决" : "待探查";
+        return `- ${escapeTable(item.content || "未命名未知区域")}（${status}）`;
+      }
+      return `- ${escapeTable(item)}`;
+    }) : ["- 暂无明确记录的未知区域。"]),
   ];
 }
 

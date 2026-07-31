@@ -14,8 +14,15 @@ const commands = {
   "verify-baseline": "verifyBaseline",
   "upsert-relation": "upsertRelation",
   "search-relations": "searchRelations",
+  "propose-knowledge": "proposeKnowledge",
+  "list-candidates": "listCandidates",
+  "confirm-candidate": "confirmCandidate",
+  "reject-candidate": "rejectCandidate",
   "review-stale": "reviewStale",
   "project-map": "projectMap",
+  "update-coverage": "updateCoverage",
+  "upsert-project-module": "upsertProjectModule",
+  "project-document": "projectDocument",
   doctor: "doctor",
   export: "exportData",
 };
@@ -23,6 +30,11 @@ const commands = {
 function argument(name) {
   const index = process.argv.indexOf(name);
   return index >= 0 ? process.argv[index + 1] : undefined;
+}
+
+function assignArgument(input, key, name) {
+  if (!process.argv.includes(name)) return;
+  input[key] = argument(name);
 }
 
 async function readInput() {
@@ -41,15 +53,13 @@ try {
   const command = process.argv[2];
   const action = commands[command];
   if (!action) throw new CompassError("invalid_input", "未知命令。");
-  const input = {
-    ...(await readInput()),
-    cwd: argument("--cwd") || undefined,
-    query: argument("--query") || undefined,
-    module: argument("--module") || undefined,
-    id: argument("--id") || undefined,
-    repairLocks: process.argv.includes("--repair-locks"),
-  };
-  for (const key of Object.keys(input)) if (input[key] === undefined) delete input[key];
+  const input = await readInput();
+  assignArgument(input, "cwd", "--cwd");
+  assignArgument(input, "query", "--query");
+  assignArgument(input, "module", "--module");
+  assignArgument(input, "moduleId", "--module-id");
+  assignArgument(input, "id", "--id");
+  if (process.argv.includes("--repair-locks")) input.repairLocks = true;
   const result = await new CompassService().run(action, input);
   process.stdout.write(`${JSON.stringify(result)}\n`);
   if (!result.ok) process.exitCode = 1;

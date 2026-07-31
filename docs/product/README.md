@@ -1,8 +1,8 @@
 # 罗盘产品文档
 
-- 文档状态：待评审
-- 目标版本：分阶段演进至 1.0
-- 更新日期：2026-07-28
+- 文档状态：1.0 已封板，1.1 已实现，1.2 已实现并完成独立目标项目验收
+- 目标版本：1.2 渐进式可视化文档底座
+- 更新日期：2026-07-30
 
 罗盘是显式调用的项目认知连续性插件。Codex 负责完成当前任务，罗盘负责让 Codex 在不同任务之间继续理解同一个项目。
 
@@ -20,6 +20,10 @@
 8. [需求与发布门槛](requirements.md)
 9. [风险与成功指标](risks-and-metrics.md)
 10. [当前技术原型处理](prototype.md)
+11. [1.1 候选学习来源审计](../research/compass-v1.1-source-audit.md)
+12. [1.1 候选学习实施方案](../superpowers/plans/2026-07-30-compass-v1.1-candidate-learning.md)
+13. [1.2 项目认知骨架与渐进文档来源审计](../research/compass-v1.2-cognitive-skeleton-source-audit.md)
+14. [1.2 渐进式可视化文档底座实施方案](../superpowers/plans/2026-07-30-compass-v1.2-progressive-visual-docs.md)
 
 ## 模块文档
 
@@ -29,6 +33,7 @@
 - [当前事实基线](modules/baseline.md)
 - [有界召回](modules/recall.md)
 - [自动候选学习](modules/auto-learning.md)
+- [渐进式可视化文档](modules/progressive-documents.md)
 - [插件适配层](modules/adapters.md)
 
 ## 文档与开发规则
@@ -36,5 +41,5 @@
 - 本目录描述产品方向和模块契约，不代替模块实施计划。
 - 每个阶段开发前单独形成设计和计划。
 - 后续模块不得绕过尚未稳定的基础模块。
-- 当前 `codex/compass-v1-mvp` 只作为技术原型，不代表 1.0 已完成。
+- 1.0 作为兼容性基线保持封板；1.1 增量加入候选学习；1.2 增量加入稳定模块身份、覆盖观察和渐进式可视化文档。
 - 未经阶段验收，不提前宣传后续能力已经可用。

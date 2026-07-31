@@ -5,27 +5,45 @@ import { CompassError, failure, success } from "./errors.mjs";
 import { resolveCompassHome, projectDir, registryPath } from "./paths.mjs";
 import { resolveProject as resolveIdentity } from "./project-identity.mjs";
 import { readJson, writeJsonAtomic } from "./atomic-store.mjs";
-import { confirmMemory, forgetMemory, listConflicts, proposeMemory, reviseMemory, searchMemories } from "./memories.mjs";
+import {
+  ensureModuleIdentity,
+  ensureProfile,
+  ensureProfileWithinState,
+  registerRecordModulesWithinState,
+  withProjectStateLock,
+  withProfileTransaction,
+} from "./profile.mjs";
+import { updateCoverage as mergeCoverage } from "./coverage.mjs";
+import {
+  confirmMemory,
+  forgetMemory,
+  listConflicts,
+  proposeMemory,
+  reviseMemory,
+  saveCandidateMemory,
+  searchMemories,
+} from "./memories.mjs";
 import { reviewBaselineFacts, searchBaseline, upsertBaselineFact, verifyBaselineFact } from "./baseline.mjs";
+import {
+  confirmCandidateRecord,
+  listCandidateRecords,
+  planCandidate,
+  recordCandidateConflict,
+  rejectCandidateRecord,
+} from "./candidates.mjs";
 import { getProjectBrief } from "./recall.mjs";
 import { reviewRelationRecords, searchRelationRecords, upsertRelationRecord } from "./relations.mjs";
 import { generateProjectMap } from "./views.mjs";
+import { buildCognitiveModel, codePointCompare } from "./cognitive-model.mjs";
+import { planProjectDocuments } from "./documents.mjs";
+import { persistProjectDocuments } from "./document-store.mjs";
+import { validateCompassAction } from "./validation.mjs";
 
-async function ensureProfile(project, home) {
-  const path = join(projectDir(project.projectId, home), "profile.json");
-  const now = new Date().toISOString();
-  const profile = await readJson(path, {
-    schemaVersion: SCHEMA_VERSION,
-    projectId: project.projectId,
-    displayName: project.displayName,
-    summary: "",
-    modules: [],
-    coverage: { status: "partial", paths: [], unknowns: [] },
-    createdAt: now,
-    updatedAt: now,
+async function withProjectMutation(project, home, action) {
+  return withProjectStateLock(project.projectId, home, async () => {
+    await ensureProfileWithinState(project, home);
+    return action();
   });
-  await writeJsonAtomic(path, profile);
-  return profile;
 }
 
 export class CompassService {
@@ -35,8 +53,12 @@ export class CompassService {
 
   async run(action, input = {}) {
     try {
-      const data = await this[action](input);
+      const data = await this[action](validateCompassAction(action, input));
       const truncated = Boolean(data?.truncated);
+      if (Array.isArray(data?.warnings)) {
+        const { warnings, ...payload } = data;
+        return success(payload, warnings, { truncated });
+      }
       return success(data, [], { truncated });
     } catch (error) {
       return failure(error);
@@ -55,19 +77,89 @@ export class CompassService {
   async brief(input) {
     const project = await this.project(input);
     await ensureProfile(project, this.home);
-    return getProjectBrief(project.projectId, input.query || "", this.home);
+    return getProjectBrief(project.projectId, input.query || "", this.home, project);
   }
 
   async remember(input) {
     const project = await this.project(input);
-    await ensureProfile(project, this.home);
-    return confirmMemory(project.projectId, input, this.home);
+    return withProjectMutation(project, this.home, async () => {
+      const record = await confirmMemory(project.projectId, input, this.home);
+      await registerRecordModulesWithinState(project, this.home, record);
+      return record;
+    });
   }
 
   async propose(input) {
     const project = await this.project(input);
+    return withProjectMutation(project, this.home, async () => {
+      const record = await proposeMemory(project.projectId, input, this.home);
+      await registerRecordModulesWithinState(project, this.home, record);
+      return record;
+    });
+  }
+
+  async proposeKnowledge(input) {
+    const project = await this.project(input);
+    return withProjectMutation(project, this.home, async () => {
+      const { cwd, ...proposal } = input;
+      const records = [
+        ...await searchMemories(project.projectId, "", this.home, { includeInactive: true }),
+        ...await searchBaseline(project.projectId, "", this.home, { includeInactive: true }),
+        ...await searchRelationRecords(project.projectId, "", this.home, { includeInactive: true }),
+      ];
+      const planned = planCandidate(project.projectId, proposal, records);
+      if (planned.action === "noop") {
+        return {
+          action: planned.action,
+          reasonCode: planned.reasonCode,
+          matchedRecordIds: planned.matchedRecordIds,
+          record: null,
+        };
+      }
+
+      let record;
+      if (planned.draft.kind === "experience") {
+        record = await saveCandidateMemory(project.projectId, planned.draft, this.home);
+      } else if (planned.draft.kind === "baseline-fact") {
+        record = await upsertBaselineFact(project.projectId, planned.draft, project.root, this.home);
+      } else {
+        record = await upsertRelationRecord(project.projectId, planned.draft, project.root, this.home);
+      }
+      if (planned.action === "mark-conflict") {
+        await recordCandidateConflict(project.projectId, [...planned.matchedRecordIds, record.id], this.home);
+      }
+      await registerRecordModulesWithinState(project, this.home, record);
+      return {
+        action: planned.action,
+        reasonCode: planned.reasonCode,
+        matchedRecordIds: planned.matchedRecordIds,
+        record,
+      };
+    });
+  }
+
+  async listCandidates(input) {
+    const project = await this.project(input);
     await ensureProfile(project, this.home);
-    return proposeMemory(project.projectId, input, this.home);
+    return listCandidateRecords(project.projectId, this.home);
+  }
+
+  async confirmCandidate(input) {
+    const project = await this.project(input);
+    return withProjectMutation(project, this.home, async () => {
+      const record = await confirmCandidateRecord(project.projectId, input.id, project.root, this.home);
+      await registerRecordModulesWithinState(project, this.home, record);
+      return record;
+    });
+  }
+
+  async rejectCandidate(input) {
+    const project = await this.project(input);
+    return withProjectMutation(
+      project,
+      this.home,
+      () => rejectCandidateRecord(project.projectId, input.id, this.home),
+    );
   }
 
   async view(input) {
@@ -83,29 +175,65 @@ export class CompassService {
 
   async revise(input) {
     const project = await this.project(input);
-    return reviseMemory(project.projectId, input.id, input, this.home);
+    return withProjectMutation(project, this.home, async () => {
+      const record = await reviseMemory(project.projectId, input.id, input, this.home);
+      await registerRecordModulesWithinState(project, this.home, record);
+      return record;
+    });
   }
 
   async forget(input) {
     const project = await this.project(input);
-    return forgetMemory(project.projectId, input.id, this.home);
+    return withProjectMutation(
+      project,
+      this.home,
+      () => forgetMemory(project.projectId, input.id, this.home),
+    );
   }
 
   async upsertBaseline(input) {
     const project = await this.project(input);
-    await ensureProfile(project, this.home);
-    return upsertBaselineFact(project.projectId, input, project.root, this.home);
+    return withProjectMutation(project, this.home, async () => {
+      const record = await upsertBaselineFact(project.projectId, input, project.root, this.home);
+      await registerRecordModulesWithinState(project, this.home, record);
+      return record;
+    });
   }
 
   async verifyBaseline(input) {
     const project = await this.project(input);
-    return verifyBaselineFact(project.projectId, input.id, project.root, this.home);
+    return withProjectMutation(
+      project,
+      this.home,
+      () => verifyBaselineFact(project.projectId, input.id, project.root, this.home),
+    );
   }
 
   async upsertRelation(input) {
     const project = await this.project(input);
-    await ensureProfile(project, this.home);
-    return upsertRelationRecord(project.projectId, input, project.root, this.home);
+    return withProjectMutation(project, this.home, async () => {
+      const record = await upsertRelationRecord(project.projectId, input, project.root, this.home);
+      await registerRecordModulesWithinState(project, this.home, record);
+      return record;
+    });
+  }
+
+  async updateCoverage(input) {
+    const project = await this.project(input);
+    const transaction = await withProfileTransaction(project, this.home, (profile) => {
+      const coverage = mergeCoverage(profile, input);
+      for (const unknown of coverage.unknowns) {
+        for (const key of unknown.modules) ensureModuleIdentity(profile, { key });
+      }
+      return coverage;
+    });
+    return transaction.result;
+  }
+
+  async upsertProjectModule(input) {
+    const project = await this.project(input);
+    const transaction = await withProfileTransaction(project, this.home, (profile) => ensureModuleIdentity(profile, input).module);
+    return transaction.result;
   }
 
   async searchRelations(input) {
@@ -116,7 +244,10 @@ export class CompassService {
 
   async reviewStale(input) {
     const project = await this.project(input);
-    await ensureProfile(project, this.home);
+    return withProjectMutation(project, this.home, () => this.reviewStaleWithinState(project));
+  }
+
+  async reviewStaleWithinState(project) {
     const baseline = await reviewBaselineFacts(project.projectId, project.root, this.home);
     const relations = await reviewRelationRecords(project.projectId, project.root, this.home);
     const records = [...baseline, ...relations];
@@ -138,17 +269,93 @@ export class CompassService {
 
   async projectMap(input) {
     const project = await this.project(input);
-    const profile = await ensureProfile(project, this.home);
-    const baseline = await reviewBaselineFacts(project.projectId, project.root, this.home);
-    const relations = await reviewRelationRecords(project.projectId, project.root, this.home);
-    return generateProjectMap(
-      project.projectId,
-      profile,
-      baseline,
-      relations,
-      input.module,
-      this.home,
-    );
+    return withProjectMutation(project, this.home, async () => {
+      const profile = await ensureProfileWithinState(project, this.home);
+      const baseline = await reviewBaselineFacts(project.projectId, project.root, this.home);
+      const relations = await reviewRelationRecords(project.projectId, project.root, this.home);
+      return generateProjectMap(
+        project.projectId,
+        profile,
+        baseline,
+        relations,
+        input.module,
+        this.home,
+      );
+    });
+  }
+
+  async projectDocument(input) {
+    const project = await this.project(input);
+    return withProjectMutation(project, this.home, async () => {
+      await this.reviewStaleWithinState(project);
+      const profile = await ensureProfileWithinState(project, this.home);
+      const [baseline, relations, memories, conflicts] = await Promise.all([
+        searchBaseline(project.projectId, "", this.home, { includeInactive: true }),
+        searchRelationRecords(project.projectId, "", this.home, { includeInactive: true }),
+        searchMemories(project.projectId, "", this.home, { includeInactive: true }),
+        listConflicts(project.projectId, this.home),
+      ]);
+      const model = buildCognitiveModel({
+        project,
+        profile,
+        baseline,
+        relations,
+        memories,
+        conflicts,
+      });
+      const planned = planProjectDocuments(model);
+      const generated = await persistProjectDocuments(project.projectId, planned, this.home);
+      const availableModules = model.modules
+        .map((module) => ({
+          moduleId: module.moduleId,
+          moduleKey: module.moduleKey,
+          label: module.label,
+          aliases: module.aliases || [],
+        }))
+        .sort((left, right) => codePointCompare(left.moduleKey, right.moduleKey));
+      const reference = String(input.module || "").normalize("NFKC").trim().toLowerCase();
+      const selectedModule = reference
+        ? availableModules.find((module) => [
+            module.moduleId,
+            module.moduleKey,
+            module.label,
+            ...module.aliases,
+          ].some((value) => String(value).normalize("NFKC").trim().toLowerCase() === reference))
+        : null;
+      if (reference && !selectedModule) {
+        throw new CompassError("record_not_found", "未找到模块认知页。", {
+          module: input.module,
+          availableModules,
+        });
+      }
+      const sectionId = selectedModule ? `module:${selectedModule.moduleId}` : "overview";
+      const section = planned.find((item) => item.sectionId === sectionId);
+      if (!section) throw new CompassError("record_not_found", "未找到派生文档 section。", { sectionId });
+      const moduleIndex = selectedModule
+        ? availableModules.findIndex((module) => module.moduleId === selectedModule.moduleId)
+        : -1;
+      const suggestedModule = selectedModule
+        ? availableModules[moduleIndex + 1]
+        : availableModules[0];
+      return {
+        projectId: project.projectId,
+        sectionId,
+        documentType: section.documentType,
+        module: selectedModule,
+        markdown: section.markdown,
+        path: join(generated.documentsRoot, section.outputPath),
+        manifestPath: generated.manifestPath,
+        rebuiltSectionIds: generated.rebuiltSectionIds,
+        reusedSectionIds: generated.reusedSectionIds,
+        removedSectionIds: generated.removedSectionIds,
+        availableModules,
+        suggestedCall: suggestedModule ? {
+          tool: "get_project_document",
+          arguments: { cwd: project.root, module: suggestedModule.moduleKey },
+        } : null,
+        warnings: generated.warnings,
+      };
+    });
   }
 
   async doctor(input) {

@@ -69,6 +69,14 @@ check("版本号保持一致", () => {
 check("最小闭环分发文件完整", () => {
   requirePaths([
     "plugins/compass-workflow/core/evidence.mjs",
+    "plugins/compass-workflow/core/query.mjs",
+    "plugins/compass-workflow/core/candidates.mjs",
+    "plugins/compass-workflow/core/cognitive-model.mjs",
+    "plugins/compass-workflow/core/coverage.mjs",
+    "plugins/compass-workflow/core/documents.mjs",
+    "plugins/compass-workflow/core/document-store.mjs",
+    "plugins/compass-workflow/core/profile.mjs",
+    "plugins/compass-workflow/core/validation.mjs",
     "plugins/compass-workflow/core/relations.mjs",
     "plugins/compass-workflow/core/views.mjs",
     "plugins/compass-workflow/core/service.mjs",
@@ -79,6 +87,24 @@ check("最小闭环分发文件完整", () => {
     "tests/compass-v1/knowledge-visual-loop.test.mjs",
     "tests/compass-v1/bundle-contract.test.mjs",
     "tests/compass-v1/mcp.test.mjs",
+    "tests/compass-v1.1/candidate-contract.test.mjs",
+    "tests/compass-v1.1/candidate-planner.test.mjs",
+    "tests/compass-v1.1/candidate-review.test.mjs",
+    "tests/compass-v1.1/candidate-views.test.mjs",
+    "tests/compass-v1.1/evidence-query-regressions.test.mjs",
+    "tests/compass-v1.1/adapters-candidates.test.mjs",
+    "tests/compass-v1.1/skill-candidates.test.mjs",
+    "tests/compass-v1.2/profile-transaction.test.mjs",
+    "tests/compass-v1.2/coverage-contract.test.mjs",
+    "tests/compass-v1.2/cognitive-model.test.mjs",
+    "tests/compass-v1.2/document-renderer.test.mjs",
+    "tests/compass-v1.2/incremental-documents.test.mjs",
+    "tests/compass-v1.2/document-safety.test.mjs",
+    "tests/compass-v1.2/service-documents.test.mjs",
+    "tests/compass-v1.2/adapters-documents.test.mjs",
+    "tests/compass-v1.2/skill-documents.test.mjs",
+    "tests/compass-v1.2/real-acceptance.test.mjs",
+    "docs/product/modules/progressive-documents.md",
   ]);
   if (statSync(absolute("plugins/compass-workflow/mcp/dist/server.mjs")).size < 1_000) {
     throw new Error("MCP 单文件构建产物异常");
@@ -132,18 +158,26 @@ check("Core 与 CLI 保持零运行时依赖", () => {
   const files = [
     "plugins/compass-workflow/core/atomic-store.mjs",
     "plugins/compass-workflow/core/baseline.mjs",
+    "plugins/compass-workflow/core/candidates.mjs",
+    "plugins/compass-workflow/core/cognitive-model.mjs",
     "plugins/compass-workflow/core/constants.mjs",
+    "plugins/compass-workflow/core/coverage.mjs",
+    "plugins/compass-workflow/core/documents.mjs",
+    "plugins/compass-workflow/core/document-store.mjs",
     "plugins/compass-workflow/core/errors.mjs",
     "plugins/compass-workflow/core/evidence.mjs",
     "plugins/compass-workflow/core/memories.mjs",
     "plugins/compass-workflow/core/paths.mjs",
     "plugins/compass-workflow/core/privacy.mjs",
+    "plugins/compass-workflow/core/profile.mjs",
     "plugins/compass-workflow/core/project-identity.mjs",
+    "plugins/compass-workflow/core/query.mjs",
     "plugins/compass-workflow/core/recall.mjs",
     "plugins/compass-workflow/core/record-schema.mjs",
     "plugins/compass-workflow/core/relations.mjs",
     "plugins/compass-workflow/core/service.mjs",
     "plugins/compass-workflow/core/views.mjs",
+    "plugins/compass-workflow/core/validation.mjs",
     "plugins/compass-workflow/scripts/compass-cli.mjs",
     "plugins/compass-workflow/scripts/compass-doctor.mjs",
     "plugins/compass-workflow/scripts/compass-export.mjs",
@@ -174,8 +208,53 @@ check("README 描述最新核心价值和实现边界", () => {
   }
 });
 
+check("1.1 候选学习闭环已接入分发层", () => {
+  const mcp = read("plugins/compass-workflow/mcp/src/server.mjs");
+  const cli = read("plugins/compass-workflow/scripts/compass-cli.mjs");
+  const skill = read("plugins/compass-workflow/skills/compass-workflow/SKILL.md");
+  for (const [tool, command] of [
+    ["propose_knowledge", "propose-knowledge"],
+    ["list_candidates", "list-candidates"],
+    ["confirm_candidate", "confirm-candidate"],
+    ["reject_candidate", "reject-candidate"],
+  ]) {
+    if (!mcp.includes(`name: "${tool}"`)) throw new Error(`MCP 缺少候选工具：${tool}`);
+    if (!cli.includes(`"${command}"`)) throw new Error(`CLI 缺少候选命令：${command}`);
+    if (!skill.includes(`\`${tool}\``)) throw new Error(`Skill 缺少候选策略：${tool}`);
+  }
+});
+
+check("1.2 渐进式可视化文档已接入分发层", () => {
+  const mcp = read("plugins/compass-workflow/mcp/src/server.mjs");
+  const cli = read("plugins/compass-workflow/scripts/compass-cli.mjs");
+  const skill = read("plugins/compass-workflow/skills/compass-workflow/SKILL.md");
+  for (const [tool, command] of [
+    ["update_coverage", "update-coverage"],
+    ["upsert_project_module", "upsert-project-module"],
+    ["get_project_document", "project-document"],
+  ]) {
+    if (!mcp.includes(`name: "${tool}"`)) throw new Error(`MCP 缺少 1.2 工具：${tool}`);
+    if (!cli.includes(`"${command}"`)) throw new Error(`CLI 缺少 1.2 命令：${command}`);
+    if (!skill.includes(`\`${tool}\``)) throw new Error(`Skill 缺少 1.2 策略：${tool}`);
+  }
+  for (const phrase of ["documentHints", "derived/documents", "outputFingerprint"]) {
+    const sources = [
+      read("plugins/compass-workflow/core/recall.mjs"),
+      read("plugins/compass-workflow/core/document-store.mjs"),
+      read("docs/product/modules/progressive-documents.md"),
+    ].join("\n");
+    if (!sources.includes(phrase)) throw new Error(`1.2 实现缺少关键契约：${phrase}`);
+  }
+});
+
 check("最小闭环方案已纳入仓库", () => {
-  requirePaths(["docs/superpowers/plans/2026-07-30-compass-minimum-knowledge-visual-loop.md"]);
+  requirePaths([
+    "docs/superpowers/plans/2026-07-30-compass-minimum-knowledge-visual-loop.md",
+    "docs/superpowers/plans/2026-07-30-compass-v1.1-candidate-learning.md",
+    "docs/research/compass-v1.1-source-audit.md",
+    "docs/research/compass-v1.2-cognitive-skeleton-source-audit.md",
+    "docs/superpowers/plans/2026-07-30-compass-v1.2-progressive-visual-docs.md",
+  ]);
 });
 
 if (failures.length) {

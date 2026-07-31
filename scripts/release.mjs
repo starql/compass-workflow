@@ -117,7 +117,7 @@ if (!changed) {
       "plugins/compass-workflow",
     ].join(" "),
   );
-  run(`git commit -m "chore: bump version to ${newVersion}"`);
+  run(`git commit -m "chore: 发布 ${newVersion}"`);
   run(`git tag v${newVersion}`);
   const currentBranch = execSync("git rev-parse --abbrev-ref HEAD", { cwd: repoRoot, encoding: "utf8" }).trim();
   run(`git push origin ${currentBranch} --tags`);

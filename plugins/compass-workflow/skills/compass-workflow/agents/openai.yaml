@@ -1,6 +1,6 @@
 interface:
   display_name: "罗盘"
-  short_description: "持续沉淀并可视化项目认知"
-  default_prompt: "使用 $compass-workflow 召回与当前任务相关的项目事实、关系和经验。"
+  short_description: "持续沉淀可信项目认知，并生成可重建的渐进式可视化文档"
+  default_prompt: "使用 $compass-workflow 召回当前问题相关认知，并按需查看项目总览或模块文档。"
 policy:
   allow_implicit_invocation: true

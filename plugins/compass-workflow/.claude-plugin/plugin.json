@@ -1,7 +1,7 @@
 {
   "name": "compass-workflow",
   "description": "显式激活的项目认知与可视化插件，通过 Skill 和零依赖 CLI 持续沉淀事实、关系与经验。",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "author": {
     "name": "starql",
     "email": "work_star@163.com"

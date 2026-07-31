@@ -6,6 +6,7 @@ import { CompassError } from "./errors.mjs";
 import { readJson, writeJsonAtomic } from "./atomic-store.mjs";
 import { projectDir } from "./paths.mjs";
 import { assertSafeContent } from "./privacy.mjs";
+import { matchesRecordQuery } from "./query.mjs";
 import { validateRecord } from "./record-schema.mjs";
 
 function normalize(value) {
@@ -49,6 +50,49 @@ function makeRecord(projectId, input, confirmed) {
     createdAt: now,
     updatedAt: now,
   });
+}
+
+export async function saveCandidateMemory(projectId, input, home) {
+  if (!input?.title || !input?.content || !input?.candidate) {
+    throw new CompassError("invalid_input", "经验候选需要 title、content 和候选元数据。");
+  }
+  assertSafeContent(input);
+  const dir = join(projectDir(projectId, home), "memories");
+  await mkdir(dir, { recursive: true });
+  const existing = input.id
+    ? await readJson(join(dir, `${input.id}.json`)).catch((error) => {
+        if (error.code === "ENOENT") throw new CompassError("record_not_found", "未找到待合并的经验候选。");
+        throw error;
+      })
+    : null;
+  const now = new Date().toISOString();
+  const record = validateRecord({
+    schemaVersion: SCHEMA_VERSION,
+    id: input.id || `mem_${randomUUID().replaceAll("-", "").slice(0, 20)}`,
+    projectId,
+    kind: "experience",
+    title: input.title,
+    content: input.content,
+    scope: input.scope || existing?.scope || { modules: [], paths: [] },
+    authority: "ai-inferred",
+    lifecycle: input.lifecycle || "candidate",
+    evidence: input.evidence || existing?.evidence || [],
+    provenance: input.provenance || existing?.provenance || [],
+    verification: input.verification || existing?.verification || {
+      status: "not-applicable",
+      verifiedAt: null,
+      gitCommit: null,
+      dirty: null,
+    },
+    sensitivity: "normal",
+    revision: existing ? (existing.revision || 0) + 1 : 1,
+    supersedes: existing?.supersedes || [],
+    createdAt: existing?.createdAt || now,
+    updatedAt: now,
+    candidate: input.candidate,
+  });
+  await writeJsonAtomic(join(dir, `${record.id}.json`), record);
+  return record;
 }
 
 async function saveMemory(projectId, input, home, confirmed) {
@@ -98,9 +142,8 @@ export function confirmMemory(projectId, input, home) {
 
 export async function searchMemories(projectId, query = "", home, options = {}) {
   const records = await listRecords(join(projectDir(projectId, home), "memories"));
-  const needle = normalize(query);
   return records.filter((item) => (options.includeInactive || ["active", "candidate", "needs-review"].includes(item.lifecycle))
-    && (!needle || normalize(`${item.title} ${item.content} ${(item.scope?.modules || []).join(" ")} ${(item.scope?.paths || []).join(" ")}`).includes(needle)));
+    && matchesRecordQuery(item, query));
 }
 
 export async function reviseMemory(projectId, id, input, home) {
@@ -117,6 +160,7 @@ export async function reviseMemory(projectId, id, input, home) {
   old.updatedAt = new Date().toISOString();
   await writeJsonAtomic(join(dir, `${old.id}.json`), old);
   await writeJsonAtomic(join(dir, `${next.id}.json`), next);
+  await reconcileConflicts(projectId, home);
   return next;
 }
 
@@ -129,9 +173,38 @@ export async function forgetMemory(projectId, id, home) {
   record.lifecycle = "rejected";
   record.updatedAt = new Date().toISOString();
   await writeJsonAtomic(path, record);
+  await reconcileConflicts(projectId, home);
   return record;
 }
 
 export function listConflicts(projectId, home) {
   return listRecords(join(projectDir(projectId, home), "conflicts"));
+}
+
+export async function reconcileConflicts(projectId, home) {
+  const root = projectDir(projectId, home);
+  const records = (await Promise.all([
+    listRecords(join(root, "memories")),
+    listRecords(join(root, "baseline")),
+    listRecords(join(root, "relations")),
+  ])).flat();
+  const currentIds = new Set(records
+    .filter((record) => ["active", "candidate", "needs-review"].includes(record.lifecycle))
+    .map((record) => record.id));
+  const conflicts = await listConflicts(projectId, home);
+  const resolved = [];
+  for (const conflict of conflicts) {
+    if (conflict.status !== "open") continue;
+    const count = [...new Set(conflict.recordIds || [])].filter((id) => currentIds.has(id)).length;
+    if (count >= 2) continue;
+    const now = new Date().toISOString();
+    await writeJsonAtomic(join(root, "conflicts", `${conflict.id}.json`), {
+      ...conflict,
+      status: "resolved",
+      resolvedAt: now,
+      updatedAt: now,
+    });
+    resolved.push(conflict.id);
+  }
+  return resolved;
 }

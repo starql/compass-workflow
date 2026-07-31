@@ -4,6 +4,7 @@ import { searchBaseline } from "./baseline.mjs";
 import { searchMemories } from "./memories.mjs";
 import { searchRelationRecords } from "./relations.mjs";
 import { RECALL_MAX_CHARS, RECALL_MAX_ITEMS } from "./constants.mjs";
+import { buildCognitiveModel, codePointCompare } from "./cognitive-model.mjs";
 import { join } from "node:path";
 
 function terms(query) {
@@ -26,13 +27,48 @@ function rank(record, query) {
   return { ...record, matchReasons: reasons, score };
 }
 
-export async function getProjectBrief(projectId, query, home) {
+function compareRankedRecords(left, right) {
+  // 已确认认知在候选命中更具体时仍优先展示，避免候选掩盖当前事实。
+  if (left.lifecycle === "active" && right.candidate) return -1;
+  if (left.candidate && right.lifecycle === "active") return 1;
+  return right.score - left.score || codePointCompare(left.id, right.id);
+}
+
+function documentHints(project, profile, records) {
+  const model = buildCognitiveModel({
+    project,
+    profile,
+    baseline: records.filter((item) => item.kind === "baseline-fact"),
+    relations: records.filter((item) => item.kind === "relation"),
+    memories: records.filter((item) => item.kind === "experience"),
+  });
+  const order = new Map(records.map((record, index) => [record.id, index]));
+  return model.modules
+    .map((module) => {
+      const related = [...module.records, ...module.relations]
+        .sort((left, right) => (order.get(left.id) ?? Number.MAX_SAFE_INTEGER) - (order.get(right.id) ?? Number.MAX_SAFE_INTEGER));
+      if (!related.length) return null;
+      return {
+        moduleId: module.moduleId,
+        moduleKey: module.moduleKey,
+        label: module.label,
+        reason: related[0].matchReasons?.join("、") || "与召回记录范围相交",
+        order: order.get(related[0].id) ?? Number.MAX_SAFE_INTEGER,
+      };
+    })
+    .filter(Boolean)
+    .sort((left, right) => left.order - right.order || codePointCompare(left.moduleKey, right.moduleKey))
+    .slice(0, 3)
+    .map(({ order: _order, ...hint }) => hint);
+}
+
+export async function getProjectBrief(projectId, query, home, project = {}) {
   const profile = await readJson(join(projectDir(projectId, home), "profile.json"));
   const records = [
     ...(await searchBaseline(projectId, "", home)),
     ...(await searchRelationRecords(projectId, "", home)),
     ...(await searchMemories(projectId, "", home)),
-  ].map((item) => rank(item, query)).sort((a, b) => b.score - a.score);
+  ].map((item) => rank(item, query)).sort(compareRankedRecords);
   const selected = [];
   let chars = 0;
   let truncated = records.length > RECALL_MAX_ITEMS;
@@ -45,5 +81,10 @@ export async function getProjectBrief(projectId, query, home) {
     selected.push(record);
     chars += size;
   }
-  return { profile, records: selected, truncated };
+  return {
+    profile,
+    records: selected,
+    documentHints: documentHints({ projectId, ...project }, profile, selected),
+    truncated,
+  };
 }

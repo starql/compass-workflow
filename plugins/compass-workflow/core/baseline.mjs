@@ -5,9 +5,15 @@ import { SCHEMA_VERSION } from "./constants.mjs";
 import { CompassError } from "./errors.mjs";
 import { readJson, writeJsonAtomic } from "./atomic-store.mjs";
 import { projectDir } from "./paths.mjs";
+import { canonicalJson } from "./profile.mjs";
 import { assertSafeContent } from "./privacy.mjs";
+import { matchesRecordQuery } from "./query.mjs";
 import { validateRecord } from "./record-schema.mjs";
-import { captureEvidenceSnapshots, verifyEvidenceSnapshots } from "./evidence.mjs";
+import {
+  captureEvidenceSnapshots,
+  refreshEvidenceGitMetadata,
+  verifyEvidenceSnapshots,
+} from "./evidence.mjs";
 
 function recordPath(projectId, id, home) {
   return join(projectDir(projectId, home), "baseline", `${id}.json`);
@@ -31,7 +37,9 @@ export async function upsertBaselineFact(projectId, input, root, home) {
   const evidence = await captureEvidenceSnapshots(root, input.evidence ?? existing?.evidence ?? []);
   const authority = input.authority || existing?.authority || (evidence.length ? "evidence-supported" : "ai-inferred");
   const lifecycle = input.lifecycle || (authority === "ai-inferred" ? "candidate" : "active");
-  if (lifecycle !== "candidate" && !evidence.length) throw new CompassError("invalid_input", "正式基线事实必须包含证据。");
+  if (lifecycle !== "candidate" && !input.candidate && !evidence.length) {
+    throw new CompassError("invalid_input", "正式基线事实必须包含证据。");
+  }
   const now = new Date().toISOString();
   const record = validateRecord({
     schemaVersion: SCHEMA_VERSION,
@@ -55,6 +63,7 @@ export async function upsertBaselineFact(projectId, input, root, home) {
     supersedes: input.supersedes || existing?.supersedes || [],
     createdAt: input.createdAt || existing?.createdAt || now,
     updatedAt: now,
+    ...(input.candidate ? { candidate: input.candidate } : {}),
   });
   const dir = join(projectDir(projectId, home), "baseline");
   await mkdir(dir, { recursive: true });
@@ -66,9 +75,8 @@ export async function searchBaseline(projectId, query, home, options = {}) {
   const dir = join(projectDir(projectId, home), "baseline");
   try {
     const records = await Promise.all((await readdir(dir)).filter((name) => name.endsWith(".json")).map((name) => readJson(join(dir, name))));
-    const needle = String(query || "").toLowerCase();
     return records.filter((item) => (options.includeInactive || ["active", "candidate", "needs-review"].includes(item.lifecycle))
-      && (!needle || `${item.title} ${item.content} ${(item.scope?.modules || []).join(" ")} ${(item.scope?.paths || []).join(" ")}`.toLowerCase().includes(needle)));
+      && matchesRecordQuery(item, query));
   } catch (error) {
     if (error.code === "ENOENT") return [];
     throw error;
@@ -82,27 +90,40 @@ export async function verifyBaselineFact(projectId, id, root, home) {
     throw error;
   });
   if (!(record.evidence || []).some((item) => item?.path)) return record;
+  const before = semanticRecord(record);
   const previousLifecycle = record.lifecycle;
   const previousVerification = record.verification;
   const verification = await verifyEvidenceSnapshots(root, record.evidence);
   if (verification.status === "stale") {
     record.lifecycle = "needs-review";
     record.verification = verification;
-  } else if (previousLifecycle === "needs-review") {
-    record.lifecycle = "needs-review";
-    record.verification = {
-      status: "stale",
-      verifiedAt: verification.verifiedAt,
-      issues: previousVerification?.issues?.length
-        ? previousVerification.issues
-        : [{ type: "requires-reconfirmation" }],
-    };
   } else {
-    record.verification = verification;
+    record.evidence = await refreshEvidenceGitMetadata(root, record.evidence);
+    if (previousLifecycle === "needs-review") {
+      record.lifecycle = "needs-review";
+      record.verification = {
+        status: "stale",
+        verifiedAt: verification.verifiedAt,
+        issues: previousVerification?.issues?.length
+          ? previousVerification.issues
+          : [{ type: "requires-reconfirmation" }],
+      };
+    } else {
+      record.verification = verification;
+    }
   }
+  const next = semanticRecord(record);
+  if (canonicalJson(before) === canonicalJson(next)) return record;
   record.updatedAt = new Date().toISOString();
   await writeJsonAtomic(path, record);
   return record;
+}
+
+function semanticRecord(record) {
+  const value = structuredClone(record);
+  delete value.updatedAt;
+  if (value.verification) delete value.verification.verifiedAt;
+  return value;
 }
 
 export async function reviewBaselineFacts(projectId, root, home) {

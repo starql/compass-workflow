@@ -55,8 +55,38 @@
 - 学习事件模型；
 - 候选与正式记忆分层；
 - 容量边界。
+- pending、approve 和 reject 状态机；
+- 写入来源与审批测试。
 
 不引入完整 Agent loop、会话系统和第三方 Memory provider。
+
+### LangMem
+
+- schema 驱动的结构化抽取；
+- insert/patch 管理流程；
+- 先检索已有记录再决定新增或修订；
+- manager 与 store 分层；
+- 删除默认关闭。
+
+不引入 Python、LangGraph、Embedding、后台 reflection 和 BaseStore。
+
+### Mem0
+
+- 抽取与动作判断分层；
+- ADD、UPDATE 和 NONE 的结构化决策；
+- 重复内容 no-op；
+- 修订指向已有记录 ID。
+
+不引入 Mem0 SDK、向量数据库、云服务和直接删除正式认知。
+
+### Graphiti
+
+- episode provenance；
+- 确定性快速查重；
+- 矛盾失效但不删除历史；
+- 增量更新受影响关系。
+
+不引入图数据库、Python 运行时、Embedding 和 learned ontology。
 
 ### Matt Pocock Skills
 
@@ -91,3 +121,5 @@
 - 未确认许可证就复制文件；
 - 复制代码但不移植对应行为测试；
 - README 宣称直接复用但没有第三方声明。
+
+1.1 固定版本和精确文件映射见 `docs/research/compass-v1.1-source-audit.md`。

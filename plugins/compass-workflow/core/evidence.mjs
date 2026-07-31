@@ -30,18 +30,25 @@ async function hashFile(path) {
   return `sha256:${hash.digest("hex")}`;
 }
 
-async function gitState(root) {
+async function gitCommit(root) {
   try {
-    const [commit, status] = await Promise.all([
-      execFileAsync("git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8" }),
-      execFileAsync("git", ["status", "--porcelain"], { cwd: root, encoding: "utf8" }),
-    ]);
-    return {
-      gitCommit: commit.stdout.trim() || null,
-      dirty: Boolean(status.stdout.trim()),
-    };
+    const result = await execFileAsync("git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8" });
+    return result.stdout.trim() || null;
   } catch {
-    return { gitCommit: null, dirty: null };
+    return null;
+  }
+}
+
+async function gitPathDirty(root, path) {
+  try {
+    const result = await execFileAsync(
+      "git",
+      ["status", "--porcelain", "--", path],
+      { cwd: root, encoding: "utf8" },
+    );
+    return Boolean(result.stdout.trim());
+  } catch {
+    return null;
   }
 }
 
@@ -78,7 +85,8 @@ async function inspectPath(root, input, rejectInvalid) {
 
 export async function captureEvidenceSnapshots(root, evidence = []) {
   if (!Array.isArray(evidence)) throw new CompassError("invalid_input", "evidence 必须是数组。");
-  const state = evidence.some((item) => item?.path) ? await gitState(root) : { gitCommit: null, dirty: null };
+  const commit = evidence.some((item) => item?.path) ? await gitCommit(root) : null;
+  const dirtyByPath = new Map();
   const result = [];
   for (const item of evidence) {
     if (!item || typeof item !== "object" || Array.isArray(item)) {
@@ -89,15 +97,47 @@ export async function captureEvidenceSnapshots(root, evidence = []) {
       continue;
     }
     const inspected = await inspectPath(root, item.path, true);
+    if (!dirtyByPath.has(inspected.path)) {
+      dirtyByPath.set(
+        inspected.path,
+        commit === null ? null : await gitPathDirty(root, inspected.path),
+      );
+    }
     const snapshot = {
       ...item,
       path: inspected.path,
-      gitCommit: state.gitCommit,
-      dirty: state.dirty,
+      gitCommit: commit,
+      dirty: dirtyByPath.get(inspected.path),
     };
     if (inspected.fileHash) snapshot.fileHash = inspected.fileHash;
     else delete snapshot.fileHash;
     result.push(snapshot);
+  }
+  return result;
+}
+
+export async function refreshEvidenceGitMetadata(root, evidence = []) {
+  const commit = evidence.some((item) => item?.path) ? await gitCommit(root) : null;
+  const dirtyByPath = new Map();
+  const result = [];
+  for (const item of evidence) {
+    if (!item?.path) {
+      result.push({ ...item });
+      continue;
+    }
+    const normalized = normalizeRelativePath(root, item.path);
+    if (!dirtyByPath.has(normalized.path)) {
+      dirtyByPath.set(
+        normalized.path,
+        commit === null ? null : await gitPathDirty(root, normalized.path),
+      );
+    }
+    result.push({
+      ...item,
+      path: normalized.path,
+      gitCommit: commit,
+      dirty: dirtyByPath.get(normalized.path),
+    });
   }
   return result;
 }

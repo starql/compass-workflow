@@ -1,0 +1,113 @@
+{
+  "project": {
+    "projectId": "prj_fixture",
+    "displayName": "罗盘 \"测试\" 项目",
+    "summary": "认证与账单模块的已知边界。"
+  },
+  "coverage": {
+    "paths": ["src/auth", "src/billing"],
+    "unknowns": [
+      {
+        "id": "unknown_auth_refresh",
+        "content": "尚未确认刷新令牌的失败路径 | 需要复核",
+        "modules": ["auth"],
+        "status": "open"
+      }
+    ]
+  },
+  "modules": [
+    {
+      "moduleId": "mod_auth",
+      "moduleKey": "auth",
+      "label": "认证 [Auth]",
+      "states": { "active": 1, "candidate": 1, "needsReview": 1, "conflicts": 1, "unknowns": 1 },
+      "candidateOnly": false,
+      "unknownOnly": false,
+      "records": [
+        {
+          "id": "base_auth",
+          "kind": "baseline-fact",
+          "title": "登录入口 | 校验 `token`",
+          "content": "入口负责认证。",
+          "authority": "evidence-supported",
+          "lifecycle": "active",
+          "revision": 2,
+          "verification": { "status": "verified" },
+          "scope": { "modules": ["auth"], "paths": ["src/auth"] },
+          "evidence": [{ "path": "src/auth/login.mjs" }]
+        },
+        {
+          "id": "mem_auth_candidate",
+          "kind": "experience",
+          "title": "候选\n经验",
+          "content": "可能需要重试。",
+          "authority": "ai-inferred",
+          "lifecycle": "candidate",
+          "revision": 1,
+          "scope": { "modules": ["auth"], "paths": [] },
+          "evidence": []
+        },
+        {
+          "id": "base_auth_review",
+          "kind": "baseline-fact",
+          "title": "旧认证结论",
+          "content": "需要重新确认。",
+          "authority": "evidence-supported",
+          "lifecycle": "needs-review",
+          "revision": 3,
+          "verification": { "status": "stale" },
+          "scope": { "modules": ["auth"], "paths": [] },
+          "evidence": []
+        }
+      ],
+      "relations": [
+        {
+          "id": "rel_auth_billing",
+          "kind": "relation",
+          "relationType": "calls",
+          "title": "认证调用账单",
+          "content": "认证调用账单。",
+          "authority": "evidence-supported",
+          "lifecycle": "active",
+          "revision": 1,
+          "scope": { "modules": ["auth", "billing"], "paths": [] },
+          "from": { "key": "auth-service", "label": "认证服务", "module": "auth" },
+          "to": { "key": "billing-service", "label": "账单服务", "module": "billing" },
+          "evidence": [{ "path": "src/auth/checkout.mjs" }]
+        }
+      ],
+      "conflicts": [{ "id": "conf_auth", "status": "open", "recordIds": ["base_auth", "base_auth_review"] }],
+      "unknowns": [{ "id": "unknown_auth_refresh", "content": "尚未确认刷新令牌的失败路径 | 需要复核", "modules": ["auth"], "status": "open" }],
+      "evidencePaths": ["src/auth/login.mjs"]
+    },
+    {
+      "moduleId": "mod_billing",
+      "moduleKey": "billing",
+      "label": "账单",
+      "states": { "active": 1, "candidate": 0, "needsReview": 0, "conflicts": 0, "unknowns": 0 },
+      "candidateOnly": false,
+      "unknownOnly": false,
+      "records": [],
+      "relations": [],
+      "conflicts": [],
+      "unknowns": [],
+      "evidencePaths": []
+    }
+  ],
+  "projectRecords": [
+    {
+      "id": "mem_project",
+      "kind": "experience",
+      "title": "项目约束",
+      "content": "不能自动扫描。",
+      "authority": "user-confirmed",
+      "lifecycle": "active",
+      "revision": 1,
+      "scope": { "modules": [], "paths": [] },
+      "evidence": []
+    }
+  ],
+  "relations": [],
+  "conflicts": [{ "id": "conf_auth", "status": "open", "recordIds": ["base_auth", "base_auth_review"] }],
+  "unknowns": [{ "id": "unknown_auth_refresh", "content": "尚未确认刷新令牌的失败路径 | 需要复核", "modules": ["auth"], "status": "open" }]
+}

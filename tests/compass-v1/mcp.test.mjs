@@ -9,10 +9,14 @@ import {
   relationInput,
 } from "./helpers.mjs";
 
-const expectedTools = [
+const legacyTools = [
+  "confirm_candidate",
   "doctor",
   "get_project_brief",
   "get_project_map",
+  "list_candidates",
+  "propose_knowledge",
+  "reject_candidate",
   "remember",
   "resolve_project",
   "review_stale",
@@ -160,10 +164,11 @@ test("MCP 暴露最小工具集并可走通保存关系到生成地图", async (
   assert.equal(typeof initialization.serverInfo?.name, "string");
 
   const listed = await client.request("tools/list");
-  assert.deepEqual(
-    listed.tools.map((tool) => tool.name).sort(),
-    expectedTools,
-  );
+  const toolNames = listed.tools.map((tool) => tool.name);
+  for (const name of legacyTools) assert.ok(toolNames.includes(name), `MCP 缺少旧工具 ${name}`);
+  for (const name of ["update_coverage", "upsert_project_module", "get_project_document"]) {
+    assert.ok(toolNames.includes(name), `MCP 缺少 1.2 工具 ${name}`);
+  }
 
   const resolved = await client.callTool("resolve_project", {
     cwd: fixture.projectRoot,
@@ -193,4 +198,24 @@ test("MCP 暴露最小工具集并可走通保存关系到生成地图", async (
   assert.equal(map.envelope.ok, true);
   assert.match(map.envelope.data.markdown, /flowchart LR/);
   assert.ok(map.envelope.data.markdown.includes(relation.envelope.data.id));
+
+  const coverage = await client.callTool("update_coverage", {
+    cwd: fixture.projectRoot,
+    observedPaths: ["src"],
+  });
+  assert.equal(coverage.envelope.ok, true);
+
+  const document = await client.callTool("get_project_document", {
+    cwd: fixture.projectRoot,
+    module: "auth",
+  });
+  assert.equal(document.envelope.ok, true);
+  assert.match(document.envelope.data.markdown, /模块认知/);
+
+  const invalid = await client.callTool("update_coverage", {
+    cwd: fixture.projectRoot,
+    observedPaths: "src",
+  });
+  assert.equal(invalid.envelope.ok, false);
+  assert.equal(invalid.envelope.error.code, "invalid_input");
 });

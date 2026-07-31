@@ -46,6 +46,60 @@ const evidenceSchema = {
   },
 };
 
+const candidateTargetKindSchema = {
+  type: "string",
+  enum: ["experience", "baseline-fact", "relation"],
+};
+
+const candidateEventTypeSchema = {
+  type: "string",
+  enum: [
+    "user-correction",
+    "decision",
+    "constraint",
+    "root-cause",
+    "rejected-approach",
+    "verified-fact",
+    "verified-relation",
+  ],
+};
+
+const candidateSourceSchema = {
+  type: "object",
+  properties: {
+    type: {
+      type: "string",
+      enum: ["user-statement", "exploration", "code-change", "verification"],
+    },
+    reference: { type: "string", minLength: 1 },
+  },
+  required: ["type", "reference"],
+  additionalProperties: false,
+};
+
+const candidateValueSchema = {
+  type: "object",
+  properties: {
+    futureUseful: { type: "boolean" },
+    hardToRecompute: { type: "boolean" },
+    specific: { type: "boolean" },
+    scoped: { type: "boolean" },
+  },
+  required: ["futureUseful", "hardToRecompute", "specific", "scoped"],
+  additionalProperties: false,
+};
+
+const coverageUnknownSchema = {
+  type: "object",
+  properties: {
+    content: { type: "string", minLength: 1 },
+    modules: { type: "array", items: { type: "string", minLength: 1 } },
+    paths: { type: "array", items: { type: "string", minLength: 1 } },
+  },
+  required: ["content"],
+  additionalProperties: false,
+};
+
 const tools = [
   {
     name: "resolve_project",
@@ -156,6 +210,73 @@ const tools = [
     }, ["cwd"]),
   },
   {
+    name: "propose_knowledge",
+    description: "将罗盘激活期间发现的高价值事件提交为可审核候选。",
+    action: "proposeKnowledge",
+    inputSchema: objectSchema({
+      cwd: { type: "string", minLength: 1 },
+      targetKind: candidateTargetKindSchema,
+      eventType: candidateEventTypeSchema,
+      title: { type: "string", minLength: 1 },
+      content: { type: "string", minLength: 1 },
+      scope: scopeSchema,
+      evidence: evidenceSchema,
+      source: candidateSourceSchema,
+      value: candidateValueSchema,
+      relationType: {
+        type: "string",
+        enum: [
+          "contains",
+          "depends-on",
+          "calls",
+          "reads",
+          "writes",
+          "triggers",
+          "transitions-to",
+          "verifies",
+          "explains",
+        ],
+      },
+      from: endpointSchema,
+      to: endpointSchema,
+    }, [
+      "cwd",
+      "targetKind",
+      "eventType",
+      "title",
+      "content",
+      "scope",
+      "source",
+      "value",
+    ]),
+  },
+  {
+    name: "list_candidates",
+    description: "列出当前项目等待审核的候选认知。",
+    action: "listCandidates",
+    inputSchema: objectSchema({
+      cwd: { type: "string", minLength: 1 },
+    }, ["cwd"]),
+  },
+  {
+    name: "confirm_candidate",
+    description: "确认候选；代码事实和关系仍必须通过证据验证。",
+    action: "confirmCandidate",
+    inputSchema: objectSchema({
+      cwd: { type: "string", minLength: 1 },
+      id: { type: "string", minLength: 1 },
+    }, ["cwd", "id"]),
+  },
+  {
+    name: "reject_candidate",
+    description: "软拒绝候选，使其退出普通召回和地图。",
+    action: "rejectCandidate",
+    inputSchema: objectSchema({
+      cwd: { type: "string", minLength: 1 },
+      id: { type: "string", minLength: 1 },
+    }, ["cwd", "id"]),
+  },
+  {
     name: "review_stale",
     description: "检查证据变化并标记需要复查的事实与关系。",
     action: "reviewStale",
@@ -170,6 +291,41 @@ const tools = [
     inputSchema: objectSchema({
       cwd: { type: "string", minLength: 1 },
       module: { type: "string" },
+    }, ["cwd"]),
+  },
+  {
+    name: "update_coverage",
+    description: "记录当前任务实际观察过的项目路径和仍待探查的未知区域。",
+    action: "updateCoverage",
+    coreValidation: true,
+    inputSchema: objectSchema({
+      cwd: { type: "string", minLength: 1 },
+      observedPaths: { type: "array", items: { type: "string", minLength: 1 } },
+      unknowns: { type: "array", items: coverageUnknownSchema },
+      resolvedUnknownIds: { type: "array", items: { type: "string", minLength: 1 } },
+    }, ["cwd"]),
+  },
+  {
+    name: "upsert_project_module",
+    description: "登记用户确认的模块边界，或在保持 moduleId 不变的情况下更新 key、显示名称和别名。",
+    action: "upsertProjectModule",
+    coreValidation: true,
+    inputSchema: objectSchema({
+      cwd: { type: "string", minLength: 1 },
+      moduleId: { type: "string", minLength: 1 },
+      key: { type: "string", minLength: 1 },
+      label: { type: "string", minLength: 1 },
+      aliases: { type: "array", items: { type: "string", minLength: 1 } },
+    }, ["cwd", "key"]),
+  },
+  {
+    name: "get_project_document",
+    description: "生成或复用渐进式项目总览或模块认知页。",
+    action: "projectDocument",
+    coreValidation: true,
+    inputSchema: objectSchema({
+      cwd: { type: "string", minLength: 1 },
+      module: { type: "string", minLength: 1 },
     }, ["cwd"]),
   },
   {
@@ -239,13 +395,14 @@ const server = new Server(
 );
 
 server.setRequestHandler(ListToolsRequestSchema, async () => ({
-  tools: tools.map(({ action: _action, ...tool }) => tool),
+  tools: tools.map(({ action: _action, coreValidation: _coreValidation, ...tool }) => tool),
 }));
 
 server.setRequestHandler(CallToolRequestSchema, async (request) => {
   const tool = tools.find((item) => item.name === request.params.name);
   if (!tool) throw new Error(`未知工具：${request.params.name}`);
-  const result = await service.run(tool.action, validateInput(tool, request.params.arguments || {}));
+  const input = request.params.arguments || {};
+  const result = await service.run(tool.action, tool.coreValidation ? input : validateInput(tool, input));
   return {
     content: [{ type: "text", text: JSON.stringify(result) }],
     isError: !result.ok,
