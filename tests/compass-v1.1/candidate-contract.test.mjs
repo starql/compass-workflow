@@ -59,10 +59,10 @@ function candidateMetadata(overrides = {}) {
   };
 }
 
-test("1.1 候选枚举保持稳定且覆盖三类现有认知", () => {
+test("候选枚举在 1.4 扩展场景类型", () => {
   assert.deepEqual(
     [...CANDIDATE_TARGET_KINDS],
-    ["experience", "baseline-fact", "relation"],
+    ["experience", "baseline-fact", "relation", "scenario"],
   );
   assert.deepEqual(
     [...CANDIDATE_EVENT_TYPES],
@@ -74,6 +74,7 @@ test("1.1 候选枚举保持稳定且覆盖三类现有认知", () => {
       "rejected-approach",
       "verified-fact",
       "verified-relation",
+      "verified-scenario",
     ],
   );
   assert.deepEqual(
@@ -104,11 +105,16 @@ test("候选元数据绑定记录类型、价值门槛和最小来源", () => {
           to: { key: "service", label: "服务" },
         }
       : {};
+    const scenarioFields = targetKind === "scenario" ? {
+      participants: [{ participantId: "part_user", type: "actor", label: "用户" }],
+      steps: [{ stepId: "step_call", position: 1, fromParticipantId: "part_user", toParticipantId: "part_user", messageType: "sync", label: "开始", evidence: [{ path: "src/service.mjs" }] }],
+    } : {};
     const record = baseRecord({
       id: `candidate_${targetKind.replaceAll("-", "_")}`,
       kind: targetKind,
       candidate: candidateMetadata({ targetKind }),
       ...relationFields,
+      ...scenarioFields,
     });
     assert.equal(validateRecord(record), record);
   }

@@ -72,6 +72,12 @@ description: 仅当用户明确说“罗盘”或“compass workflow”，或当
 
 `contains`、`depends-on`、`calls`、`reads`、`writes`、`triggers`、`transitions-to`、`verifies`、`explains`。
 
+## 有证据行为场景
+
+仅在罗盘已激活且实际探查已证明一段有顺序的调用链、异步链或关键交互时，才能以 `targetKind: "scenario"` 提议候选。必须提供参与者、顺序步骤，以及每一步的正式 active relation 或实际查看过的直接文件证据；不得从无序关系猜测顺序，也不得把候选当作正式场景。
+
+用户确认后可用 `get_behavior_view`（CLI：`behavior-view`）查看正式场景的 Mermaid 时序图和步骤表。候选场景只能经 `list_candidates` 查看。关系、直接证据或模块身份变化时，先使用 `get_review_queue` 和维护候选；refresh 必须覆盖每个 step 的证据，revise 必须显式保留已有 ID 或为新增项省略 ID。
+
 发现既有记录可能受代码变化影响时，调用 `review_stale`，不要直接覆盖旧证据。重新探查并确认后，再用相同记录 ID 显式更新。
 
 ## 可信认知维护

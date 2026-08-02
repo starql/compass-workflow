@@ -1,10 +1,10 @@
-# 罗盘 1.3 行为场景与动态视图来源审计
+# 罗盘 1.4 行为场景与动态视图来源审计
 
-> 路线状态：经产品目标复审，本方向不再作为当前 1.3，后移到能够获得真实运行或可靠验证证据之后。当前 1.3 建议改为[可信认知维护闭环](./compass-v1.3-trusted-knowledge-maintenance-source-audit.md)。本文保留为后续动态视图的来源研究，不代表当前实施优先级。
+> 路线状态：1.3 可信认知维护闭环已经发布，本方向正式进入 1.4 方案制定。场景只描述由真实探查、测试、调试或用户确认所证明的行为路径，不声称还原 Codex 无法观察的真实运行行为。
 
 ## 调研问题
 
-罗盘 1.2 已经能够从可信认知派生项目总览、模块认知页和静态关系骨架。1.3 要解决的不是“再增加一种 Mermaid 图”，而是：
+罗盘 1.2 已经能够从可信认知派生项目总览、模块认知页和静态关系骨架，1.3 已经补齐正式认知的维护与 revision 历史。1.4 要解决的不是“再增加一种 Mermaid 图”，而是：
 
 > 把真实探查、对话、代码修改和验证中已经确认的执行过程，保存为可追溯的行为场景，并按当前理解问题派生流程或时序视图。
 
@@ -43,9 +43,9 @@
 - Structurizr：采用“动态视图是静态关系的有序实例”这一核心模型，以及关系存在、作用域、返回方向和顺序的行为测试；
 - LikeC4：采用稳定步骤身份、嵌套 flow 的数据结构、同一动态模型可切换 diagram / sequence 表达，以及按分支裁剪视图的思路；
 - Mermaid：继续作为 Codex 原生可展示的派生语法，不作为权威模型，也不引入其渲染运行时；
-- D2 和 PlantUML：保留为语法与测试参照，不作为 1.3 默认输出或运行时。
+- D2 和 PlantUML：保留为语法与测试参照，不作为 1.4 默认输出或运行时。
 
-1.3 的最小闭环应先交付“有证据的行为场景 + 时序视图”。流程分支、状态图、决策图和变更影响图继续后置。原因是时序视图只需要有序交互和返回方向，而完整流程图还需要可靠的条件、分支、合并、循环和异常语义。
+1.4 的最小闭环应先交付“有证据的行为场景 + 时序视图”。流程分支、状态图、决策图和变更影响图继续后置。原因是时序视图只需要有序交互和返回方向，而完整流程图还需要可靠的条件、分支、合并、循环和异常语义。
 
 ## 固定来源
 
@@ -135,7 +135,7 @@ LikeC4 比 Structurizr 更接近罗盘未来的完整动态视图：
 - 关系或步骤可以导航到另一个更细的动态视图；
 - 参与者顺序既可以由步骤推导，也可以显式指定。
 
-需要注意，LikeC4 官方将 flow-control block 标记为 experimental。罗盘不应在第一个 1.3 薄切中一次实现全部控制结构。
+需要注意，LikeC4 官方将 flow-control block 标记为 experimental。罗盘不应在第一个 1.4 薄切中一次实现全部控制结构。
 
 建议借鉴：
 
@@ -194,7 +194,7 @@ Mermaid 不适合作为权威层：
 - parser 和 renderer 依赖较重，整体引入会破坏当前轻量分发边界；
 - 不同宿主的 Mermaid 版本可能不同，必须使用保守语法子集。
 
-1.3 应固定一个 Mermaid 兼容子集，并用确定性字符串测试锁定输出。首个子集只需要：
+1.4 应固定一个 Mermaid 兼容子集，并用确定性字符串测试锁定输出。首个子集只需要：
 
 ```text
 sequenceDiagram
@@ -271,25 +271,48 @@ PlantUML 的参与者、激活、返回、创建、销毁、并行、分支和�
   "projectId": "prj_<id>",
   "kind": "scenario",
   "title": "用户登录并创建草稿发票",
+  "content": "认证模块校验用户后调用账单模块创建草稿发票。",
   "scope": {
     "modules": ["auth", "billing"],
     "paths": ["src/auth.mjs", "src/billing.mjs"]
   },
-  "authority": "evidence-supported",
+  "authority": "ai-inferred",
   "lifecycle": "candidate",
+  "evidence": [
+    {
+      "path": "src/auth.mjs",
+      "line": 1,
+      "fileHash": "sha256:..."
+    }
+  ],
   "participants": [
     {
-      "participantId": "part_<stable-id>",
-      "moduleId": "mod_<stable-id>",
+      "participantId": "part_user",
+      "type": "actor",
+      "label": "用户"
+    },
+    {
+      "participantId": "part_auth",
+      "type": "module",
+      "moduleId": "mod_auth",
       "label": "Auth"
+    },
+    {
+      "participantId": "part_billing",
+      "type": "module",
+      "moduleId": "mod_billing",
+      "label": "Billing"
     }
   ],
   "steps": [
     {
-      "stepId": "step_<stable-id>",
+      "stepId": "step_create_draft",
       "position": 10,
       "relationId": "rel_<stable-id>",
-      "direction": "forward",
+      "relationRevision": 3,
+      "relationFingerprint": "sha256:<dependency-fingerprint>",
+      "fromParticipantId": "part_auth",
+      "toParticipantId": "part_billing",
       "messageType": "sync",
       "label": "创建草稿发票",
       "evidence": [
@@ -301,11 +324,38 @@ PlantUML 的参与者、激活、返回、创建、销毁、并行、分支和�
       ]
     }
   ],
-  "revision": 1
+  "provenance": [],
+  "verification": {
+    "status": "unverified",
+    "reason": "RequiresReconfirmation",
+    "observedRevision": 1,
+    "requiresReconfirmation": true,
+    "issues": []
+  },
+  "sensitivity": "normal",
+  "revision": 1,
+  "supersedes": [],
+  "createdAt": "2026-07-31T00:00:00.000Z",
+  "updatedAt": "2026-07-31T00:00:00.000Z",
+  "candidate": {
+    "targetKind": "scenario",
+    "eventType": "verified-scenario",
+    "proposedAction": "create-candidate",
+    "value": {
+      "futureUseful": true,
+      "hardToRecompute": true,
+      "specific": true,
+      "scoped": true
+    },
+    "source": {
+      "type": "exploration",
+      "reference": "task:<source-task-id>"
+    }
+  }
 }
 ```
 
-这只是建议数据形状，不是已经冻结的公共契约。
+这只是来源调研阶段的候选形状。公共提议输入与正式态转换以 1.4 实施方案为准。
 
 ### 二、稳定步骤身份与展示顺序必须分离
 
@@ -344,7 +394,7 @@ scenario:scn_login
 
 因此不要为“流程图”和“时序图”分别保存两份步骤。
 
-首个 1.3 版本只生成 sequence view。后续增加 flow view 时，不迁移或复制 scenario。
+首个 1.4 版本只生成 sequence view。后续增加 flow view 时，不迁移或复制 scenario。
 
 ## 与 1.2 的集成方式
 
@@ -413,7 +463,7 @@ evidence:<relative-path>
 - 场景输出被篡改：只修复该场景 section；
 - 删除全部派生文档后：从权威 scenario 和现有认知完整重建。
 
-现有 document store 已经具备 section、source fingerprint、output fingerprint、dependency index、orphan 清理和安全原子写入，1.3 不需要另建增量系统。
+现有 document store 已经具备 section、source fingerprint、output fingerprint、dependency index、orphan 清理和安全原子写入，1.4 不需要另建增量系统。
 
 ## 交互与触发边界
 
@@ -512,7 +562,7 @@ sequenceDiagram
 | D2 | 部分 | 是 | 分组与 span | 否 | Go 二进制 | 中，作为参照 |
 | PlantUML | 否 | 语法中有顺序 | 成熟 | 否 | Java 或服务 | 低，作为参照 |
 
-## 推荐的 1.3 最小闭环
+## 推荐的 1.4 最小闭环
 
 ### 包含
 
@@ -579,7 +629,7 @@ Task 6  分发门禁与跨任务验收
 
 ## 最终推荐
 
-罗盘 1.3 应正式定义为：
+罗盘 1.4 应正式定义为：
 
 > **行为场景与动态时序视图：把真实项目使用中确认的执行过程保存为有证据、可治理、可局部重建的场景认知，并从同一场景确定性派生时序视图。**
 

@@ -29,6 +29,7 @@ const commands = {
   "confirm-record-maintenance": "confirmRecordMaintenance",
   "reject-record-maintenance": "rejectRecordMaintenance",
   "record-history": "recordHistory",
+  "behavior-view": "behaviorView",
   doctor: "doctor",
   export: "exportData",
 };

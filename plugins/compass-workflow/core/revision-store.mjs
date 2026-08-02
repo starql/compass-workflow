@@ -7,8 +7,9 @@ import { CompassError } from "./errors.mjs";
 import { projectDir } from "./paths.mjs";
 import { canonicalJson, ensureProjectSubdirectory } from "./profile.mjs";
 import { recordMutationFingerprint } from "./record-fingerprint.mjs";
+import { assertFormalRecordKind, currentDirectoryFor } from "./record-kinds.mjs";
 
-const RECORD_KINDS = new Set(["baseline-fact", "relation"]);
+const RECORD_KINDS = new Set(["baseline-fact", "relation", "scenario"]);
 const CHANGE_ACTIONS = new Set([
   "create-record",
   "legacy-snapshot",
@@ -21,9 +22,7 @@ const CHANGE_ACTIONS = new Set([
 const MAX_REVISION = 99_999_999;
 
 function assertRecordKind(recordKind) {
-  if (!RECORD_KINDS.has(recordKind)) {
-    throw new CompassError("invalid_input", "revision 记录类型无效。", { recordKind });
-  }
+  assertFormalRecordKind(recordKind);
 }
 
 function assertRecordId(recordId) {
@@ -84,7 +83,7 @@ function kindDirectoryName(recordKind) {
 
 function currentDirectoryName(recordKind) {
   assertRecordKind(recordKind);
-  return recordKind === "baseline-fact" ? "baseline" : "relations";
+  return currentDirectoryFor(recordKind);
 }
 
 export function revisionFileName(revision) {

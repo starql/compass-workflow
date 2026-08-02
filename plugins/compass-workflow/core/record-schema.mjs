@@ -45,6 +45,8 @@ const fields = new Set([
   "to",
   "candidate",
   "history",
+  "participants",
+  "steps",
 ]);
 
 const candidateFields = new Set([
@@ -144,6 +146,29 @@ function validateHistory(history) {
   }
 }
 
+function validateScenario(record) {
+  if (!Array.isArray(record.participants) || !record.participants.length || !Array.isArray(record.steps) || !record.steps.length) throw new CompassError("invalid_input", "场景必须包含非空 participants 和 steps。");
+  const participants = new Set();
+  const semanticParticipants = new Set();
+  for (const item of record.participants) {
+    if (!isPlainObject(item) || typeof item.participantId !== "string" || !item.participantId || !["actor", "module", "external"].includes(item.type) || typeof item.label !== "string" || !item.label.trim()) throw new CompassError("invalid_input", "场景参与者无效。");
+    if (participants.has(item.participantId)) throw new CompassError("invalid_input", "场景 participantId 重复。");
+    participants.add(item.participantId);
+    if (item.type === "module" && (typeof item.moduleId !== "string" || !item.moduleId)) throw new CompassError("invalid_input", "模块参与者缺少 moduleId。");
+    if (item.type !== "module" && item.moduleId !== undefined) throw new CompassError("invalid_input", "非模块参与者不能包含 moduleId。");
+    const semantic = item.type === "module" ? `module:${String(item.moduleId).toLowerCase()}` : `${item.type}:${String(item.label).normalize("NFKC").trim().toLowerCase()}`;
+    if (semanticParticipants.has(semantic)) throw new CompassError("invalid_input", "场景参与者语义身份重复。");
+    semanticParticipants.add(semantic);
+  }
+  const steps = new Set();
+  for (const item of record.steps) {
+    if (!isPlainObject(item) || typeof item.stepId !== "string" || !item.stepId || !Number.isInteger(item.position) || item.position < 1 || !participants.has(item.fromParticipantId) || !participants.has(item.toParticipantId) || !["sync", "async", "response"].includes(item.messageType) || typeof item.label !== "string" || !item.label.trim() || !Array.isArray(item.evidence) || item.evidence.some((evidence) => !evidence || typeof evidence.path !== "string" || !evidence.path.trim()) || (!item.relationId && !item.evidence.length)) throw new CompassError("invalid_input", "场景步骤无效。");
+    if (steps.has(item.stepId)) throw new CompassError("invalid_input", "场景 stepId 重复。");
+    steps.add(item.stepId);
+    if (item.relationId && (!Number.isInteger(item.relationRevision) || typeof item.relationFingerprint !== "string")) throw new CompassError("invalid_input", "关系步骤缺少 dependency snapshot。");
+  }
+}
+
 function validateVerification(verification) {
   if (!isPlainObject(verification) || !VERIFICATION_STATUSES.has(verification.status)) {
     throw new CompassError("invalid_input", "verification.status 无效。");
@@ -187,6 +212,9 @@ export function validateRecord(record) {
     if (!RELATION_TYPES.has(record.relationType)) throw new CompassError("invalid_input", "关系类型无效。");
     validateEndpoint(record.from, "from");
     validateEndpoint(record.to, "to");
+  } else if (record.kind === "scenario") {
+    if (record.relationType !== undefined || record.from !== undefined || record.to !== undefined) throw new CompassError("invalid_input", "场景不能包含关系字段。");
+    validateScenario(record);
   } else if (record.relationType !== undefined || record.from !== undefined || record.to !== undefined) {
     throw new CompassError("invalid_input", "非关系记录不能包含关系字段。");
   }

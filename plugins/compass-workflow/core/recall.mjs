@@ -3,6 +3,7 @@ import { projectDir } from "./paths.mjs";
 import { searchBaseline } from "./baseline.mjs";
 import { searchMemories } from "./memories.mjs";
 import { searchRelationRecords } from "./relations.mjs";
+import { searchScenarioRecords } from "./scenarios.mjs";
 import { RECALL_MAX_CHARS, RECALL_MAX_ITEMS } from "./constants.mjs";
 import { buildCognitiveModel, codePointCompare } from "./cognitive-model.mjs";
 import { join } from "node:path";
@@ -40,6 +41,7 @@ function documentHints(project, profile, records) {
     profile,
     baseline: records.filter((item) => item.kind === "baseline-fact"),
     relations: records.filter((item) => item.kind === "relation"),
+    scenarios: records.filter((item) => item.kind === "scenario"),
     memories: records.filter((item) => item.kind === "experience"),
   });
   const order = new Map(records.map((record, index) => [record.id, index]));
@@ -67,6 +69,7 @@ export async function getProjectBrief(projectId, query, home, project = {}) {
   const records = [
     ...(await searchBaseline(projectId, "", home)),
     ...(await searchRelationRecords(projectId, "", home)),
+    ...(await searchScenarioRecords(projectId, "", home)),
     ...(await searchMemories(projectId, "", home)),
   ].map((item) => rank(item, query)).sort(compareRankedRecords);
   const selected = [];
@@ -85,6 +88,7 @@ export async function getProjectBrief(projectId, query, home, project = {}) {
     profile,
     records: selected,
     documentHints: documentHints({ projectId, ...project }, profile, selected),
+    scenarioHints: records.filter((item) => item.kind === "scenario").slice(0, 3).map((item) => ({ scenarioId: item.id, title: item.title, lifecycle: item.lifecycle, suggestedCall: item.candidate ? { tool: "list_candidates", arguments: {} } : { tool: "get_behavior_view", arguments: { id: item.id } } })),
     truncated,
   };
 }

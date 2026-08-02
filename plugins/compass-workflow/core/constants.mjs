@@ -7,6 +7,7 @@ export const CANDIDATE_TARGET_KINDS = new Set([
   "experience",
   "baseline-fact",
   "relation",
+  "scenario",
 ]);
 export const CANDIDATE_EVENT_TYPES = new Set([
   "user-correction",
@@ -16,6 +17,7 @@ export const CANDIDATE_EVENT_TYPES = new Set([
   "rejected-approach",
   "verified-fact",
   "verified-relation",
+  "verified-scenario",
 ]);
 export const CANDIDATE_ACTIONS = new Set([
   "create-candidate",

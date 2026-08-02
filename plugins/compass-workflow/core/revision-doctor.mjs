@@ -6,6 +6,7 @@ import { projectDir } from "./paths.mjs";
 const RECORD_DIRECTORIES = [
   { directory: "baseline", recordKind: "baseline-fact" },
   { directory: "relations", recordKind: "relation" },
+  { directory: "scenarios", recordKind: "scenario" },
 ];
 
 function issue(code, severity, details = {}) {

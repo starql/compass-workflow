@@ -35,6 +35,8 @@ import {
 } from "./candidates.mjs";
 import { getProjectBrief } from "./recall.mjs";
 import { reviewRelationRecords, searchRelationRecords, upsertRelationRecord } from "./relations.mjs";
+import { searchScenarioRecords, upsertScenarioRecord, verifyScenarioRecord, verifyScenarioDraft } from "./scenarios.mjs";
+import { renderBehaviorView } from "./scenario-renderer.mjs";
 import { generateProjectMap } from "./views.mjs";
 import { buildCognitiveModel, codePointCompare } from "./cognitive-model.mjs";
 import { planProjectDocuments } from "./documents.mjs";
@@ -78,12 +80,13 @@ function recordModuleReferences(record) {
     ...(record?.scope?.modules || []),
     record?.from?.module,
     record?.to?.module,
+    ...(record?.participants || []).filter((item) => item.type === "module").map((item) => item.moduleId),
   ].filter(Boolean);
 }
 
 function preflightRecordModules(profile, record) {
   const clone = structuredClone(profile);
-  for (const key of recordModuleReferences(record)) ensureModuleIdentity(clone, { key });
+  for (const key of recordModuleReferences(record)) ensureModuleIdentity(clone, /^mod_[a-f0-9]{16}$/.test(key) ? { moduleId: key } : { key });
 }
 
 function maintenanceOperationFingerprint(candidate, parentRevision, allocatedRevision) {
@@ -132,7 +135,9 @@ function ensureCandidateSnapshot(candidate, snapshot) {
 async function findCurrentRecord(projectId, targetKind, recordId, home) {
   const records = targetKind === "baseline-fact"
     ? await searchBaseline(projectId, "", home, { includeInactive: true })
-    : await searchRelationRecords(projectId, "", home, { includeInactive: true });
+    : targetKind === "relation"
+      ? await searchRelationRecords(projectId, "", home, { includeInactive: true })
+      : await searchScenarioRecords(projectId, "", home, { includeInactive: true });
   const record = records.find((item) => item.id === recordId);
   if (!record) throw new CompassError("record_not_found", "未找到维护目标记录。", { targetKind, recordId });
   return record;
@@ -230,6 +235,7 @@ export class CompassService {
         ...await searchMemories(project.projectId, "", this.home, { includeInactive: true }),
         ...await searchBaseline(project.projectId, "", this.home, { includeInactive: true }),
         ...await searchRelationRecords(project.projectId, "", this.home, { includeInactive: true }),
+        ...await searchScenarioRecords(project.projectId, "", this.home, { includeInactive: true }),
       ];
       const planned = planCandidate(project.projectId, proposal, records);
       if (planned.action === "noop") {
@@ -241,13 +247,17 @@ export class CompassService {
         };
       }
 
+      preflightRecordModules(await ensureProfileWithinState(project, this.home), planned.draft);
+
       let record;
       if (planned.draft.kind === "experience") {
         record = await saveCandidateMemory(project.projectId, planned.draft, this.home);
       } else if (planned.draft.kind === "baseline-fact") {
         record = await upsertBaselineFact(project.projectId, planned.draft, project.root, this.home);
-      } else {
+      } else if (planned.draft.kind === "relation") {
         record = await upsertRelationRecord(project.projectId, planned.draft, project.root, this.home);
+      } else {
+        record = await upsertScenarioRecord(project.projectId, planned.draft, project.root, this.home);
       }
       if (planned.action === "mark-conflict") {
         await recordCandidateConflict(project.projectId, [...planned.matchedRecordIds, record.id], this.home);
@@ -292,6 +302,7 @@ export class CompassService {
     return {
       baseline: await searchBaseline(project.projectId, input.query || "", this.home),
       relations: await searchRelationRecords(project.projectId, input.query || "", this.home, { module: input.module }),
+      scenarios: await searchScenarioRecords(project.projectId, input.query || "", this.home, { module: input.module }),
       memories: await searchMemories(project.projectId, input.query || "", this.home),
       conflicts: await listConflicts(project.projectId, this.home),
     };
@@ -374,7 +385,8 @@ export class CompassService {
   async reviewStaleWithinState(project) {
     const baseline = await reviewBaselineFacts(project.projectId, project.root, this.home);
     const relations = await reviewRelationRecords(project.projectId, project.root, this.home);
-    const records = [...baseline, ...relations];
+    const scenarios = await Promise.all((await searchScenarioRecords(project.projectId, "", this.home)).map((item) => verifyScenarioRecord(project.projectId, item.id, project.root, this.home)));
+    const records = [...baseline, ...relations, ...scenarios];
     const staleRecords = records.filter((item) => item.lifecycle === "needs-review");
     return {
       reviewed: records.length,
@@ -388,6 +400,7 @@ export class CompassService {
         reviewed: relations.length,
         stale: relations.filter((item) => item.lifecycle === "needs-review").length,
       },
+      scenarios: { reviewed: scenarios.length, stale: scenarios.filter((item) => item.lifecycle === "needs-review").length },
     };
   }
 
@@ -395,12 +408,13 @@ export class CompassService {
     const project = await this.project(input);
     return withProjectMutation(project, this.home, async () => {
       await this.reviewStaleWithinState(project);
-      const [baseline, relations, candidates] = await Promise.all([
+      const [baseline, relations, scenarios, candidates] = await Promise.all([
         searchBaseline(project.projectId, "", this.home, { includeInactive: true }),
         searchRelationRecords(project.projectId, "", this.home, { includeInactive: true }),
+        searchScenarioRecords(project.projectId, "", this.home, { includeInactive: true }),
         listMaintenanceCandidates(project.projectId, { status: "candidate", limit: 50 }, this.home),
       ]);
-      const records = [...baseline, ...relations];
+      const records = [...baseline, ...relations, ...scenarios];
       const sourceKeys = records
         .filter((record) => record.lifecycle === "needs-review" && !record.candidate)
         .map((record) => `record:${record.id}`);
@@ -468,6 +482,7 @@ export class CompassService {
     const affectedSectionIds = [...new Set([
       ...(dependencyResult.dependencies[`record:${candidate.targetRecordId}`] || []),
       ...moduleIds.map((id) => `module:${id}`),
+      ...(candidate.targetKind === "scenario" ? [`scenario:${candidate.targetRecordId}`] : []),
     ])].sort();
     const confirmedAt = appliedSnapshot.change.confirmedAt || new Date().toISOString();
     const result = {
@@ -582,9 +597,9 @@ export class CompassService {
           });
         }
         if (candidate.action !== "retire-record") {
-          const verification = await verifyEvidenceSnapshots(project.root, orphan.record.evidence, {
-            observedRevision: orphan.revision,
-          });
+          const verification = candidate.targetKind === "scenario"
+            ? await verifyScenarioDraft(project.projectId, orphan.record, project.root, this.home)
+            : await verifyEvidenceSnapshots(project.root, orphan.record.evidence, { observedRevision: orphan.revision });
           if (verification.status !== "verified") {
             throw new CompassError("invalid_input", "维护候选证据已变化，不能恢复应用。", {
               candidateId: candidate.id,
@@ -641,9 +656,9 @@ export class CompassService {
       let evidence = structuredClone(candidate.proposedState.evidence || []);
       let verification = structuredClone(current.verification);
       if (candidate.action !== "retire-record") {
-        verification = await verifyEvidenceSnapshots(project.root, evidence, {
-          observedRevision: nextRevision,
-        });
+        verification = candidate.targetKind === "scenario"
+          ? await verifyScenarioDraft(project.projectId, candidate.proposedState, project.root, this.home)
+          : await verifyEvidenceSnapshots(project.root, evidence, { observedRevision: nextRevision });
         if (verification.status !== "verified") {
           throw new CompassError("invalid_input", "维护候选证据已变化，不能确认。", {
             candidateId: candidate.id,
@@ -651,6 +666,13 @@ export class CompassService {
           });
         }
         evidence = await refreshEvidenceGitMetadata(project.root, evidence);
+        if (candidate.targetKind === "scenario") {
+          candidate.proposedState.steps = await Promise.all((candidate.proposedState.steps || []).map(async (step) => ({
+            ...step,
+            evidence: await refreshEvidenceGitMetadata(project.root, step.evidence || []),
+          })));
+          evidence = candidate.proposedState.steps.flatMap((step) => step.evidence || []);
+        }
         verification = {
           ...verification,
           requiresReconfirmation: false,
@@ -779,14 +801,26 @@ export class CompassService {
     });
   }
 
+  async behaviorView(input) {
+    const project = await this.project(input);
+    return withProjectMutation(project, this.home, async () => {
+      const record = await findCurrentRecord(project.projectId, "scenario", input.id, this.home);
+      if (record.candidate || record.authority === "ai-inferred" || !["active", "needs-review"].includes(record.lifecycle)) throw new CompassError("invalid_input", "只有正式 current 场景可以查看行为视图。");
+      const current = await verifyScenarioRecord(project.projectId, record.id, project.root, this.home);
+      const profile = await ensureProfileWithinState(project, this.home);
+      return { record: current, ...renderBehaviorView(current, profile) };
+    });
+  }
+
   async projectDocument(input) {
     const project = await this.project(input);
     return withProjectMutation(project, this.home, async () => {
       await this.reviewStaleWithinState(project);
       const profile = await ensureProfileWithinState(project, this.home);
-      const [baseline, relations, memories, conflicts] = await Promise.all([
+      const [baseline, relations, scenarios, memories, conflicts] = await Promise.all([
         searchBaseline(project.projectId, "", this.home, { includeInactive: true }),
         searchRelationRecords(project.projectId, "", this.home, { includeInactive: true }),
+        searchScenarioRecords(project.projectId, "", this.home, { includeInactive: true }),
         searchMemories(project.projectId, "", this.home, { includeInactive: true }),
         listConflicts(project.projectId, this.home),
       ]);
@@ -795,6 +829,7 @@ export class CompassService {
         profile,
         baseline,
         relations,
+        scenarios,
         memories,
         conflicts,
       });

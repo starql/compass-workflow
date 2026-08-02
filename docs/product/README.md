@@ -1,7 +1,7 @@
 # 罗盘产品文档
 
-- 文档状态：1.0、1.1、1.2 已实现；1.3 实现与安装态验收完成，待用户批准发版
-- 目标版本：1.3 可信认知维护闭环
+- 文档状态：1.0、1.1、1.2、1.3 已发布；1.4 进入方案制定
+- 目标版本：1.4 有证据的行为场景与动态时序视图
 - 更新日期：2026-07-31
 
 罗盘是显式调用的项目认知连续性插件。Codex 负责完成当前任务，罗盘负责让 Codex 在不同任务之间继续理解同一个项目。
@@ -26,6 +26,10 @@
 14. [1.2 渐进式可视化文档底座实施方案](../superpowers/plans/2026-07-30-compass-v1.2-progressive-visual-docs.md)
 15. [1.3 可信认知维护来源审计](../research/compass-v1.3-trusted-knowledge-maintenance-source-audit.md)
 16. [1.3 可信认知维护实施方案](../superpowers/plans/2026-07-31-compass-v1.3-trusted-knowledge-maintenance.md)
+17. [1.4 行为场景与动态视图来源审计](../research/compass-v1.4-behavior-views-source-audit.md)
+18. [1.4 与现有能力差距复核](../research/compass-v1.4-behavior-views-gap-review.md)
+19. [1.4 现有实现逻辑适配图](../research/compass-v1.4-existing-logic-map.md)
+20. [1.4 有证据的行为场景实施方案](../superpowers/plans/2026-07-31-compass-v1.4-evidence-backed-behavior-scenarios.md)
 
 ## 模块文档
 
@@ -43,5 +47,5 @@
 - 本目录描述产品方向和模块契约，不代替模块实施计划。
 - 每个阶段开发前单独形成设计和计划。
 - 后续模块不得绕过尚未稳定的基础模块。
-- 1.0 作为兼容性基线保持封板；1.1 增量加入候选学习；1.2 增量加入稳定模块身份、覆盖观察和渐进式可视化文档；1.3 增量加入有界复核队列、三类维护候选、用户确认与正式 revision 历史。
+- 1.0 作为兼容性基线保持封板；1.1 增量加入候选学习；1.2 增量加入稳定模块身份、覆盖观察和渐进式可视化文档；1.3 增量加入可信认知维护与正式 revision 历史；1.4 只增加有证据的行为场景和动态时序视图。
 - 未经阶段验收，不提前宣传后续能力已经可用。

@@ -288,6 +288,21 @@ check("1.3 可信认知维护闭环已接入分发层", () => {
   }
 });
 
+check("1.4 有证据行为场景已接入分发层", () => {
+  const mcp = read("plugins/compass-workflow/mcp/src/server.mjs");
+  const cli = read("plugins/compass-workflow/scripts/compass-cli.mjs");
+  const skill = read("plugins/compass-workflow/skills/compass-workflow/SKILL.md");
+  const sources = [
+    read("plugins/compass-workflow/core/scenarios.mjs"),
+    read("plugins/compass-workflow/core/scenario-renderer.mjs"),
+    read("plugins/compass-workflow/core/service.mjs"),
+  ].join("\n");
+  if (!mcp.includes('name: "get_behavior_view"')) throw new Error("MCP 缺少 1.4 时序视图工具。");
+  if (!cli.includes('"behavior-view"')) throw new Error("CLI 缺少 1.4 时序视图命令。");
+  for (const phrase of ["有证据行为场景", "get_behavior_view", "不得从无序关系猜测顺序"]) if (!skill.includes(phrase)) throw new Error(`Skill 缺少 1.4 契约：${phrase}`);
+  for (const phrase of ["verifyScenarioRecord", "relationDependencyFingerprint", "sequenceDiagram"]) if (!sources.includes(phrase)) throw new Error(`1.4 实现缺少关键契约：${phrase}`);
+});
+
 check("最小闭环方案已纳入仓库", () => {
   requirePaths([
     "docs/superpowers/plans/2026-07-30-compass-minimum-knowledge-visual-loop.md",
@@ -297,6 +312,9 @@ check("最小闭环方案已纳入仓库", () => {
     "docs/superpowers/plans/2026-07-30-compass-v1.2-progressive-visual-docs.md",
     "docs/research/compass-v1.3-trusted-knowledge-maintenance-source-audit.md",
     "docs/superpowers/plans/2026-07-31-compass-v1.3-trusted-knowledge-maintenance.md",
+    "docs/research/compass-v1.4-behavior-views-source-audit.md",
+    "docs/research/compass-v1.4-existing-logic-map.md",
+    "docs/superpowers/plans/2026-07-31-compass-v1.4-evidence-backed-behavior-scenarios.md",
   ]);
 });
 

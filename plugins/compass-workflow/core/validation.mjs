@@ -4,7 +4,7 @@ import {
   MAINTENANCE_STATUSES,
 } from "./maintenance-candidates.mjs";
 
-export const MAINTENANCE_TARGET_KINDS = new Set(["baseline-fact", "relation"]);
+export const MAINTENANCE_TARGET_KINDS = new Set(["baseline-fact", "relation", "scenario"]);
 
 function object(value, name) {
   if (!value || typeof value !== "object" || Array.isArray(value)) {

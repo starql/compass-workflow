@@ -14,6 +14,8 @@ import { projectDir } from "./paths.mjs";
 import { assertSafeContent } from "./privacy.mjs";
 import { RELATION_TYPES, validateRecord } from "./record-schema.mjs";
 import { reconcileConflicts } from "./memories.mjs";
+import { relationDependencyFingerprint } from "./record-fingerprint.mjs";
+import { currentDirectoryFor } from "./record-kinds.mjs";
 import {
   readRevisionSnapshot,
   withHistoryMetadata,
@@ -41,6 +43,8 @@ const proposalFields = new Set([
   "relationType",
   "from",
   "to",
+  "participants",
+  "steps",
 ]);
 
 function isPlainObject(value) {
@@ -122,7 +126,21 @@ function relationTopic(value) {
 
 function topicKey(value) {
   if (value.kind === "relation" || value.targetKind === "relation") return relationTopic(value);
+  if (value.kind === "scenario" || value.targetKind === "scenario") return scenarioTopic(value);
   return canonical(value.title);
+}
+
+function scenarioParticipants(value) {
+  const participants = value.participants || [];
+  return participants.map((item) => ({ ref: item.participantKey || item.participantId, identity: item.type === "module" ? `module:${canonical(item.moduleId)}` : `${item.type}:${canonical(item.label)}` })).sort((a, b) => a.identity.localeCompare(b.identity));
+}
+function scenarioTopic(value) {
+  return JSON.stringify({ title: canonical(value.title), modules: [...new Set((value.scope?.modules || []).map(canonical))].sort(), participants: scenarioParticipants(value).map((item) => item.identity) });
+}
+function scenarioEquivalent(value) {
+  const participants = new Map(scenarioParticipants(value).map((item) => [item.ref, item.identity]));
+  const steps = (value.steps || []).map((item) => ({ position: item.position, from: participants.get(item.fromParticipantKey || item.fromParticipantId) || "", to: participants.get(item.toParticipantKey || item.toParticipantId) || "", messageType: item.messageType, label: canonical(item.label), relationId: item.relationId || "", evidence: (item.evidence || []).map((e) => `${canonical(e.path)}:${e.line || ""}:${canonical(e.note)}`).sort() })).sort((a, b) => a.position - b.position || JSON.stringify(a).localeCompare(JSON.stringify(b)));
+  return JSON.stringify({ title: canonical(value.title), content: canonical(value.content), scope: { modules: [...new Set((value.scope?.modules || []).map(canonical))].sort(), paths: [...new Set((value.scope?.paths || []).map(canonical))].sort() }, participants: scenarioParticipants(value).map((item) => item.identity), steps });
 }
 
 function mergeScope(records, incoming) {
@@ -182,6 +200,10 @@ function makeDraft(input, scope, source, action, lifecycle) {
     draft.from = { ...input.from };
     draft.to = { ...input.to };
   }
+  if (input.targetKind === "scenario") {
+    draft.participants = structuredClone(input.participants || []);
+    draft.steps = structuredClone(input.steps || []);
+  }
   return draft;
 }
 
@@ -224,6 +246,9 @@ function validateProposal(projectId, input) {
   }
   const source = validateSource(input.source);
   if (input.targetKind === "relation") relationTopic(input);
+  else if (input.targetKind === "scenario") {
+    if (input.eventType !== "verified-scenario" || !Array.isArray(input.participants) || !Array.isArray(input.steps) || !input.participants.length || !input.steps.length) throw new CompassError("invalid_input", "场景候选必须提供 verified-scenario、participants 和 steps。");
+  }
   else if (input.relationType !== undefined || input.from !== undefined || input.to !== undefined) {
     throw new CompassError("invalid_input", "非关系候选不能包含关系字段。");
   }
@@ -243,7 +268,7 @@ export function planCandidate(projectId, input, records = []) {
 
   const proposal = { ...input, evidence };
   const proposalTopic = topicKey(proposal);
-  const proposalContent = canonical(proposal.content);
+  const proposalContent = input.targetKind === "scenario" ? scenarioEquivalent(proposal) : canonical(proposal.content);
   const relevant = records
     .filter((record) => (
       record?.projectId === projectId
@@ -252,7 +277,7 @@ export function planCandidate(projectId, input, records = []) {
     ))
     .sort((left, right) => String(left.id).localeCompare(String(right.id)));
   const sameTopic = relevant.filter((record) => topicKey(record) === proposalTopic);
-  const equivalent = sameTopic.filter((record) => canonical(record.content) === proposalContent);
+  const equivalent = sameTopic.filter((record) => input.targetKind === "scenario" ? scenarioEquivalent(record) === proposalContent : canonical(record.content) === proposalContent);
   const active = equivalent.find((record) => record.lifecycle === "active");
   if (active) return result("noop", "already-active", [active.id]);
 
@@ -276,6 +301,10 @@ export function planCandidate(projectId, input, records = []) {
         [source],
         provenanceKey,
       ),
+      ...(input.targetKind === "scenario" ? {
+        participants: structuredClone(existingCandidate.participants || []),
+        steps: structuredClone(existingCandidate.steps || []),
+      } : {}),
     };
     return result("merge-candidate", "equivalent-candidate", [existingCandidate.id], draft);
   }
@@ -305,6 +334,7 @@ const recordDirectories = {
   experience: "memories",
   "baseline-fact": "baseline",
   relation: "relations",
+  scenario: "scenarios",
 };
 
 async function readRecords(dir) {
@@ -318,7 +348,7 @@ async function readRecords(dir) {
 }
 
 function recordPath(projectId, record, home) {
-  return join(projectDir(projectId, home), recordDirectories[record.kind], `${record.id}.json`);
+  return join(projectDir(projectId, home), record.kind === "experience" ? recordDirectories.experience : currentDirectoryFor(record.kind), `${record.id}.json`);
 }
 
 async function findRecord(projectId, id, home) {
@@ -357,6 +387,13 @@ export async function confirmCandidateRecord(projectId, id, root, home) {
   const now = new Date().toISOString();
   if (record.kind === "experience") {
     record.authority = "user-confirmed";
+    record.lifecycle = "active";
+  } else if (record.kind === "scenario") {
+    const { verifyScenarioRecord } = await import("./scenarios.mjs");
+    const verified = await verifyScenarioRecord(projectId, record.id, root, home);
+    if (verified.lifecycle === "needs-review" || verified.verification?.status !== "verified") throw new CompassError("invalid_input", "场景候选步骤证据已失效，不能确认。", { id, verification: verified.verification });
+    record = verified;
+    record.authority = "evidence-supported";
     record.lifecycle = "active";
   } else {
     if (!(record.evidence || []).some((item) => item?.path)) {

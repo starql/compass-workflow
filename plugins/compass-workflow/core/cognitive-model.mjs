@@ -117,6 +117,7 @@ function createModuleResolver(profile) {
   }
 
   return {
+    profile,
     modules,
     resolve,
     list: () => [...modules].sort((left, right) => codePointCompare(left.moduleId || left.id, right.moduleId || right.id)),
@@ -220,13 +221,14 @@ function normalizeUnknowns(profile) {
 /**
  * 从权威快照生成纯派生认知模型。它不读取文件、不会写入 profile，也不会猜测模块。
  */
-export function buildCognitiveModel({ project = {}, profile = {}, baseline = [], relations = [], memories = [], conflicts = [] } = {}) {
+export function buildCognitiveModel({ project = {}, profile = {}, baseline = [], relations = [], scenarios = [], memories = [], conflicts = [] } = {}) {
   const resolver = createModuleResolver(profile);
-  const allRecords = sortedRecordCollection([...baseline, ...memories, ...relations]);
+  const allRecords = sortedRecordCollection([...baseline, ...memories, ...relations, ...scenarios]);
   const visible = allRecords.filter(currentLifecycle);
   const visibleById = new Map(visible.map((record) => [record.id, record]));
   const currentRelations = visible.filter((record) => record.kind === "relation" || record.relationType);
-  const currentRecords = visible.filter((record) => !(record.kind === "relation" || record.relationType));
+  const currentRecords = visible.filter((record) => !(record.kind === "relation" || record.relationType || record.kind === "scenario"));
+  const currentScenarios = visible.filter((record) => record.kind === "scenario");
   const currentUnknowns = normalizeUnknowns(profile);
   const currentConflicts = sortedRecordCollection(conflicts).filter((conflict) => isEffectiveOpenConflict(conflict, visibleById));
 
@@ -247,6 +249,8 @@ export function buildCognitiveModel({ project = {}, profile = {}, baseline = [],
         conflicts: [],
         unknowns: [],
         evidencePaths: [],
+        scenarios: [],
+        scenarioIds: [],
       });
     }
     return modules.get(identity.id);
@@ -266,6 +270,11 @@ export function buildCognitiveModel({ project = {}, profile = {}, baseline = [],
     moduleIdsByRecord.set(relation.id, identities.map((item) => item.id));
     for (const identity of identities) ensureModule(identity).relations.push(relation);
   }
+  for (const scenario of currentScenarios) {
+    const identities = resolveModules([...(scenario.scope?.modules || []), ...(scenario.participants || []).filter((item) => item.type === "module").map((item) => item.moduleId)], resolver.resolve);
+    moduleIdsByRecord.set(scenario.id, identities.map((item) => item.id));
+    for (const identity of identities) ensureModule(identity).scenarios.push(scenario);
+  }
   for (const unknown of currentUnknowns) {
     const identities = resolveModules(unknown.modules, resolver.resolve);
     for (const identity of identities) ensureModule(identity).unknowns.push(unknown);
@@ -278,11 +287,13 @@ export function buildCognitiveModel({ project = {}, profile = {}, baseline = [],
   const outputModules = [...modules.values()].map((module) => {
     module.records = sortById(module.records);
     module.relations = sortById(module.relations);
+    module.scenarios = sortById(module.scenarios);
+    module.scenarioIds = module.scenarios.map((item) => item.id);
     module.conflicts = sortById(module.conflicts);
     module.unknowns = module.unknowns.sort((left, right) => codePointCompare(String(left.id || left.content || ""), String(right.id || right.content || "")));
     module.evidencePaths = collectEvidencePaths([...module.records, ...module.relations]);
     module.states = stateCounts(module.records, module.relations, module.conflicts, module.unknowns);
-    const cognitions = [...module.records, ...module.relations];
+    const cognitions = [...module.records, ...module.relations, ...module.scenarios];
     module.candidateOnly = cognitions.length > 0 && cognitions.every((item) => item.lifecycle === "candidate");
     module.unknownOnly = cognitions.length === 0 && module.unknowns.length > 0;
     return module;
@@ -302,6 +313,7 @@ export function buildCognitiveModel({ project = {}, profile = {}, baseline = [],
     modules: outputModules,
     projectRecords: sortById(projectRecords),
     relations: sortById(currentRelations),
+    scenarios: sortById(currentScenarios),
     conflicts: currentConflicts,
     unknowns: currentUnknowns,
   };

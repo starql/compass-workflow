@@ -244,10 +244,11 @@ export async function registerRecordModulesWithinState(project, home, record) {
     ...(record?.scope?.modules || []),
     record?.from?.module,
     record?.to?.module,
+    ...(record?.participants || []).filter((item) => item.type === "module").map((item) => item.moduleId),
   ].filter(Boolean);
   if (!references.length) return [];
   const transaction = await mutateProfileWithinState(project, home, (profile) => references
-    .map((key) => ensureModuleIdentity(profile, { key }).module));
+    .map((key) => /^mod_[a-f0-9]{16}$/.test(key) ? ensureModuleIdentity(profile, { moduleId: key }).module : ensureModuleIdentity(profile, { key }).module));
   return transaction.result;
 }
 

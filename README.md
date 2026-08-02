@@ -12,7 +12,7 @@
 
 罗盘不接管当前任务的计划、实施、测试和提交。Codex 负责行动，罗盘负责让每次行动都能继承已有认知，并让新的可靠理解继续沉淀。
 
-> 1.0 最小认知可视化闭环、1.1 候选学习闭环与 1.2.0 渐进式可视化文档已经发布。当前源码已实现 1.3 的可信认知维护闭环，待统一发版：对待复核事实和关系按需生成有界队列，经用户确认后保存不可变 revision，并惰性更新受影响文档。
+> 1.0 最小认知可视化闭环、1.1 候选学习闭环、1.2 渐进式可视化文档与 1.3 可信认知维护闭环已经发布。1.4 已完成实现、待独立目标项目验收与发布：把真实探查和验证中确认的行为路径保存为有证据、可治理的场景认知，并从中派生动态时序视图。
 
 ## 一句话愿景
 
@@ -83,7 +83,7 @@
 - 大型项目中的召回排序、地图裁剪和性能验证；
 - 跨环境安装与分发验收。
 
-1.0 方案见 [Compass 最小认知可视化闭环实施方案](docs/superpowers/plans/2026-07-30-compass-minimum-knowledge-visual-loop.md)，1.1 方案见 [Compass 1.1 增量候选学习实施方案](docs/superpowers/plans/2026-07-30-compass-v1.1-candidate-learning.md)，1.2 方案见 [Compass 1.2 渐进式可视化文档底座实施方案](docs/superpowers/plans/2026-07-30-compass-v1.2-progressive-visual-docs.md)，1.3 方案见 [Compass 1.3 可信认知维护实施方案](docs/superpowers/plans/2026-07-31-compass-v1.3-trusted-knowledge-maintenance.md)。
+1.0 方案见 [Compass 最小认知可视化闭环实施方案](docs/superpowers/plans/2026-07-30-compass-minimum-knowledge-visual-loop.md)，1.1 方案见 [Compass 1.1 增量候选学习实施方案](docs/superpowers/plans/2026-07-30-compass-v1.1-candidate-learning.md)，1.2 方案见 [Compass 1.2 渐进式可视化文档底座实施方案](docs/superpowers/plans/2026-07-30-compass-v1.2-progressive-visual-docs.md)，1.3 方案见 [Compass 1.3 可信认知维护实施方案](docs/superpowers/plans/2026-07-31-compass-v1.3-trusted-knowledge-maintenance.md)，1.4 方案见 [Compass 1.4 有证据的行为场景与动态时序视图实施方案](docs/superpowers/plans/2026-07-31-compass-v1.4-evidence-backed-behavior-scenarios.md)。
 
 ## 为什么需要罗盘
 

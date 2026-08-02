@@ -63,7 +63,15 @@ export function recordMutationProjection(record) {
     projection.from = endpointProjection(record.from);
     projection.to = endpointProjection(record.to);
   }
+  if (record?.kind === "scenario") {
+    projection.participants = normalizedArray(record.participants, (item) => ({ participantId: item.participantId, type: item.type, moduleId: item.moduleId ?? null, label: item.label }));
+    projection.steps = normalizedArray(record.steps, (item) => ({ stepId: item.stepId, position: item.position, fromParticipantId: item.fromParticipantId, toParticipantId: item.toParticipantId, messageType: item.messageType, label: item.label, relationId: item.relationId ?? null, relationRevision: item.relationRevision ?? null, relationFingerprint: item.relationFingerprint ?? null, evidence: normalizedArray(item.evidence, evidenceProjection) }));
+  }
   return projection;
+}
+
+export function relationDependencyFingerprint(record) {
+  return `sha256:${createHash("sha256").update(canonicalJson({ id: record?.id ?? null, relationType: record?.relationType ?? null, from: endpointProjection(record?.from), to: endpointProjection(record?.to), title: record?.title ?? null, content: record?.content ?? null, scope: record?.scope ?? { modules: [], paths: [] } })).digest("hex")}`;
 }
 
 export function recordMutationFingerprint(record) {

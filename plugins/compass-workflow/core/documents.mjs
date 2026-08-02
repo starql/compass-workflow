@@ -1,4 +1,5 @@
 import { CompassError } from "./errors.mjs";
+import { renderBehaviorView } from "./scenario-renderer.mjs";
 
 function compareCodePoints(left, right) {
   const leftPoints = Array.from(String(left), (character) => character.codePointAt(0));
@@ -271,6 +272,15 @@ function currentRecords(records) {
   return records.filter((record) => ["active", "candidate", "needs-review"].includes(record?.lifecycle));
 }
 
+function scenarioPresentationProfile(model) {
+  return {
+    modules: (model?.modules || []).map((module) => ({
+      id: moduleId(module),
+      label: moduleLabel(module),
+    })),
+  };
+}
+
 function effectiveOpenConflicts(model, records, additionalConflicts = []) {
   const current = new Set(currentRecords(records).map((record) => record.id));
   const conflicts = new Map();
@@ -373,6 +383,10 @@ export function renderProjectOverview(model) {
     "",
     ...renderRecordList(projectRecords.filter((record) => record.lifecycle === "active"), "尚无项目级当前事实或经验。"),
     "",
+    "## 行为场景",
+    "",
+    ...((model?.scenarios || []).filter((item) => !item.candidate).map((item) => `- [${escapeMarkdown(item.title)}](scenarios/${item.id}.md) · ${escapeMarkdown(item.lifecycle)} · revision ${item.revision}`) || []),
+    "",
     "## 冲突与待复核",
     "",
     ...renderRecordList(records.filter((record) => record.lifecycle === "needs-review"), "暂无待复核记录。"),
@@ -420,6 +434,7 @@ export function renderModuleDocument(model, requestedModule) {
   const unknowns = unknownsForModule(model, module);
   const conflicts = effectiveOpenConflicts(model, [...records, ...relations], module.conflicts || []);
   const paths = uniqueSorted([...(module.evidencePaths || []), ...records.flatMap(evidencePaths)]);
+  const scenarios = (module.scenarios || []).filter((item) => !item.candidate);
   const lines = [
     `# ${escapeMarkdown(moduleLabel(module))} 模块认知`,
     "",
@@ -436,6 +451,10 @@ export function renderModuleDocument(model, requestedModule) {
     "## 经验、决策与约束",
     "",
     ...renderRecordList(experiences, "尚无当前经验、决策或约束。"),
+    "",
+    "## 行为场景",
+    "",
+    ...(scenarios.length ? scenarios.map((item) => `- [${escapeMarkdown(item.title)}](../scenarios/${item.id}.md) · ${escapeMarkdown(item.lifecycle)}`) : ["- 暂无关联行为场景。"]),
     "",
     "## 候选认知",
     "",
@@ -486,6 +505,22 @@ export function planProjectDocuments(model) {
       ]),
       sourceProjection: moduleSourceProjection(model, module),
       markdown: renderModuleDocument(model, module),
+    })),
+    ...(model?.scenarios || []).filter((scenario) => !scenario.candidate).map((scenario) => ({
+      sectionId: `scenario:${scenario.id}`,
+      documentType: "scenario",
+      outputPath: `scenarios/${scenario.id}.md`,
+      sourceKeys: uniqueSorted([
+        `scenario:${scenario.id}`,
+        ...(scenario.participants || []).filter((item) => item.type === "module").map((item) => `module:${item.moduleId}`),
+        ...(scenario.steps || []).flatMap((step) => [step.relationId && `record:${step.relationId}`, ...(step.evidence || []).map((item) => `evidence:${item.path}`)]),
+      ]),
+      sourceProjection: {
+        scenario,
+        moduleLabels: scenarioPresentationProfile(model).modules
+          .filter((module) => (scenario.participants || []).some((item) => item.type === "module" && item.moduleId === module.id)),
+      },
+      markdown: renderBehaviorView(scenario, scenarioPresentationProfile(model)).markdown,
     })),
   ];
 }

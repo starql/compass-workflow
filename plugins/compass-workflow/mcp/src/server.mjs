@@ -61,7 +61,7 @@ const maintenanceTargetKindSchema = {
 
 const candidateTargetKindSchema = {
   type: "string",
-  enum: ["experience", "baseline-fact", "relation"],
+  enum: ["experience", "baseline-fact", "relation", "scenario"],
 };
 
 const candidateEventTypeSchema = {
@@ -74,6 +74,7 @@ const candidateEventTypeSchema = {
     "rejected-approach",
     "verified-fact",
     "verified-relation",
+    "verified-scenario",
   ],
 };
 
@@ -99,6 +100,19 @@ const candidateValueSchema = {
     scoped: { type: "boolean" },
   },
   required: ["futureUseful", "hardToRecompute", "specific", "scoped"],
+  additionalProperties: false,
+};
+
+const scenarioParticipantSchema = {
+  type: "object",
+  properties: { participantKey: { type: "string", minLength: 1 }, participantId: { type: "string", minLength: 1 }, type: { type: "string", enum: ["actor", "module", "external"] }, moduleId: { type: "string", minLength: 1 }, label: { type: "string", minLength: 1 } },
+  required: ["type", "label"],
+  additionalProperties: false,
+};
+const scenarioStepSchema = {
+  type: "object",
+  properties: { stepId: { type: "string", minLength: 1 }, position: { type: "integer", minimum: 1 }, fromParticipantKey: { type: "string", minLength: 1 }, toParticipantKey: { type: "string", minLength: 1 }, fromParticipantId: { type: "string", minLength: 1 }, toParticipantId: { type: "string", minLength: 1 }, messageType: { type: "string", enum: ["sync", "async", "response"] }, label: { type: "string", minLength: 1 }, relationId: { type: "string", minLength: 1 }, evidence: evidenceSchema },
+  required: ["position", "messageType", "label"],
   additionalProperties: false,
 };
 
@@ -202,6 +216,12 @@ const tools = [
     }, ["cwd", "relationType", "from", "to"]),
   },
   {
+    name: "get_behavior_view",
+    description: "查看已确认场景的确定性 Mermaid 时序视图和步骤表。",
+    action: "behaviorView",
+    inputSchema: objectSchema({ cwd: { type: "string", minLength: 1 }, id: { type: "string", minLength: 1 } }, ["cwd", "id"]),
+  },
+  {
     name: "search_relations",
     description: "按关键词或模块查询项目关系。",
     action: "searchRelations",
@@ -228,6 +248,8 @@ const tools = [
       relationType: relationTypeSchema,
       from: endpointSchema,
       to: endpointSchema,
+      participants: { type: "array", minItems: 1, items: scenarioParticipantSchema },
+      steps: { type: "array", minItems: 1, items: scenarioStepSchema },
     }, [
       "cwd",
       "targetKind",

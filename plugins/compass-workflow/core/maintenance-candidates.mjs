@@ -11,6 +11,8 @@ import { CompassError } from "./errors.mjs";
 import { assertSafeContent } from "./privacy.mjs";
 import { canonicalJson, ensureProjectSubdirectory } from "./profile.mjs";
 import { RELATION_TYPES } from "./record-schema.mjs";
+import { relationDependencyFingerprint } from "./record-fingerprint.mjs";
+import { projectDir } from "./paths.mjs";
 
 export const MAINTENANCE_ACTIONS = new Set([
   "refresh-evidence",
@@ -24,7 +26,7 @@ export const MAINTENANCE_STATUSES = new Set([
   "rejected",
 ]);
 
-const TARGET_KINDS = new Set(["baseline-fact", "relation"]);
+const TARGET_KINDS = new Set(["baseline-fact", "relation", "scenario"]);
 const TOP_LEVEL_FIELDS = new Set([
   "targetKind",
   "targetRecordId",
@@ -152,16 +154,39 @@ function baseProposedState(target, source) {
     proposed.from = structuredClone(target.from);
     proposed.to = structuredClone(target.to);
   }
+  if (target.kind === "scenario") {
+    proposed.participants = structuredClone(target.participants || []);
+    proposed.steps = structuredClone(target.steps || []);
+  }
   return proposed;
 }
 
-async function normalizeProposedState(root, input, target, source) {
+async function normalizeProposedState(root, input, target, source, home) {
   const proposal = input.proposal;
   if (!isPlainObject(proposal)) throw new CompassError("invalid_input", "proposal 必须是对象。");
   const proposed = baseProposedState(target, source);
   if (input.action === "refresh-evidence") {
     if (target.lifecycle !== "needs-review") {
       throw new CompassError("invalid_input", "refresh-evidence 只能用于 needs-review 正式记录。");
+    }
+    if (target.kind === "scenario") {
+      assertKnownFields(proposal, new Set(["stepEvidence"]), "scenario refresh proposal ");
+      if (!Array.isArray(proposal.stepEvidence) || proposal.stepEvidence.length !== target.steps.length) throw new CompassError("invalid_input", "scenario refresh 必须覆盖每个 step。");
+      const byId = new Map(proposal.stepEvidence.map((item) => [item?.stepId, item]));
+      if (byId.size !== target.steps.length || target.steps.some((step) => !byId.has(step.stepId))) throw new CompassError("invalid_input", "scenario refresh 的 stepId 无效。");
+      const relationRoot = join(projectDir(target.projectId, home), "relations");
+      proposed.steps = await Promise.all(target.steps.map(async (step) => {
+        const supplied = byId.get(step.stepId);
+        const evidence = await captureEvidenceSnapshots(root, normalizeEvidenceInput(supplied.evidence || []));
+        let relation = null;
+        if (step.relationId) relation = await readJson(join(relationRoot, `${step.relationId}.json`)).catch(() => null);
+        if (step.relationId && (!relation || relation.lifecycle !== "active" || relation.candidate)) throw new CompassError("invalid_input", "scenario refresh 的关系依赖无效。");
+        return { ...structuredClone(step), evidence, ...(relation ? { relationRevision: relation.revision, relationFingerprint: relationDependencyFingerprint(relation) } : {}) };
+      }));
+      proposed.evidence = proposed.steps.flatMap((step) => step.evidence);
+      proposed.lifecycle = "active";
+      proposed.authority = "evidence-supported";
+      return proposed;
     }
     assertKnownFields(proposal, new Set(["evidence"]), "refresh proposal ");
     const evidence = normalizeEvidenceInput(proposal.evidence);
@@ -177,6 +202,30 @@ async function normalizeProposedState(root, input, target, source) {
     return proposed;
   }
 
+  if (target.kind === "scenario") {
+    assertKnownFields(proposal, new Set(["title", "content", "scope", "participants", "steps"]), "scenario revise proposal ");
+    for (const field of ["title", "content", "scope", "participants", "steps"]) if (proposal[field] === undefined) throw new CompassError("invalid_input", `scenario revise proposal 缺少字段：${field}`);
+    if (!Array.isArray(proposal.participants) || !proposal.participants.length || !Array.isArray(proposal.steps) || !proposal.steps.length) throw new CompassError("invalid_input", "scenario revise 必须包含非空 participants 和 steps。");
+    // 身份由调用者显式保留：未知 ID 不允许，新增项省略 ID。
+    const oldParts = new Set(target.participants.map((item) => item.participantId));
+    const oldSteps = new Set(target.steps.map((item) => item.stepId));
+    const partIds = new Set();
+    const participantRefs = new Map();
+    proposed.participants = proposal.participants.map((item) => {
+      if (item.participantId && !oldParts.has(item.participantId)) throw new CompassError("invalid_input", "scenario revise participantId 不属于当前场景。");
+      if (!item.participantId && (typeof item.participantKey !== "string" || !item.participantKey.trim())) throw new CompassError("invalid_input", "新增场景参与者必须提供 participantKey。");
+      const itemId = item.participantId || `part_${randomUUID().replaceAll("-", "").slice(0, 20)}`;
+      const ref = item.participantId || item.participantKey;
+      if (partIds.has(itemId) || participantRefs.has(ref)) throw new CompassError("invalid_input", "scenario revise participant 身份重复。");
+      if (!["actor", "module", "external"].includes(item.type) || !normalize(item.label) || (item.type === "module" && !normalize(item.moduleId))) throw new CompassError("invalid_input", "scenario revise participant 无效。");
+      partIds.add(itemId); participantRefs.set(ref, itemId);
+      return { participantId: itemId, type: item.type, ...(item.type === "module" ? { moduleId: item.moduleId } : {}), label: normalize(item.label) };
+    });
+    proposed.steps = await Promise.all(proposal.steps.map(async (item) => { if (item.relationRevision !== undefined || item.relationFingerprint !== undefined) throw new CompassError("invalid_input", "relation dependency snapshot 只能由 Core 捕获。"); if (item.stepId && !oldSteps.has(item.stepId)) throw new CompassError("invalid_input", "scenario revise stepId 不属于当前场景。"); const from = participantRefs.get(item.fromParticipantRef); const to = participantRefs.get(item.toParticipantRef); if (!from || !to) throw new CompassError("invalid_input", "scenario revise step endpoint 无效。"); const evidence = await captureEvidenceSnapshots(root, normalizeEvidenceInput(item.evidence || [])); const relation = item.relationId ? await readJson(join(projectDir(target.projectId, home), "relations", `${item.relationId}.json`)).catch(() => null) : null; if (item.relationId && (!relation || relation.candidate || relation.lifecycle !== "active")) throw new CompassError("invalid_input", "scenario revise 的关系依赖无效。"); if (!relation && !evidence.length) throw new CompassError("invalid_input", "scenario revise step 至少需要关系或直接证据。"); return { stepId: item.stepId || `step_${randomUUID().replaceAll("-", "").slice(0, 20)}`, position: item.position, fromParticipantId: from, toParticipantId: to, messageType: item.messageType, label: normalize(item.label), ...(relation ? { relationId: relation.id, relationRevision: relation.revision, relationFingerprint: relationDependencyFingerprint(relation) } : {}), evidence }; }));
+    proposed.evidence = proposed.steps.flatMap((step) => step.evidence);
+    proposed.title = normalize(proposal.title); proposed.content = normalize(proposal.content); proposed.scope = normalizeScope(proposal.scope); proposed.authority = "evidence-supported"; proposed.lifecycle = "active";
+    return proposed;
+  }
   const allowed = target.kind === "relation" ? RELATION_REVISION_FIELDS : FACT_REVISION_FIELDS;
   assertKnownFields(proposal, allowed, "revise proposal ");
   for (const field of ["title", "content", "scope", "evidence"]) {
@@ -272,7 +321,7 @@ export async function proposeMaintenanceCandidate(
 ) {
   assertCandidateInput(projectId, input, target, currentFingerprint);
   const source = normalizeSource(input.source);
-  const proposedState = await normalizeProposedState(root, input, target, source);
+  const proposedState = await normalizeProposedState(root, input, target, source, home);
   assertSafeContent(proposedState);
   await options.preflight?.(proposedState);
   const proposedFingerprint = fingerprint(proposedState);
