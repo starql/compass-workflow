@@ -1,5 +1,5 @@
 export const SCHEMA_VERSION = 1;
-export const PRODUCT_VERSION = "1.3.0";
+export const PRODUCT_VERSION = "1.3.1";
 export const LOCK_TIMEOUT_MS = 1500;
 export const RECALL_MAX_ITEMS = 12;
 export const RECALL_MAX_CHARS = 2600;
