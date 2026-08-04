@@ -7,7 +7,7 @@ Skill / MCP / CLI
         ↓
      适配层
         ↓
-   有界召回 ───── 自动候选学习
+   有界召回 ───── 分级可信自动沉淀
      ↓    ↓              ↓
    基线  经验记忆 ←───────┘
      ↓    ↓
@@ -23,7 +23,7 @@ Skill / MCP / CLI
 3. [经验记忆](experience-memory.md)
 4. [当前事实基线](baseline.md)
 5. [有界召回](recall.md)
-6. [自动候选学习](auto-learning.md)
+6. [分级可信自动沉淀](auto-learning.md)
 7. [渐进式可视化文档](progressive-documents.md)
 8. [插件适配层](adapters.md)
 

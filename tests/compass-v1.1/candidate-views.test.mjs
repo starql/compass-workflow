@@ -20,11 +20,16 @@ function candidateMetadata(reference, proposedAction = "create-candidate") {
 }
 
 function relation(id, lifecycle, overrides = {}) {
+  const titles = {
+    rel_active: "入口调用服务",
+    rel_stale: "入口调用链需要复核",
+    rel_candidate: "候选入口调用候选服务",
+  };
   return {
     id,
     kind: "relation",
-    title: id,
-    content: id,
+    title: titles[id] || "入口调用服务",
+    content: titles[id] || "入口调用服务",
     scope: { modules: ["auth"], paths: [] },
     authority: lifecycle === "active" ? "evidence-supported" : "ai-inferred",
     lifecycle,
@@ -81,10 +86,12 @@ test("地图保留候选虚线，待复查关系不覆盖同端点的 active 节
   });
 
   const map = await generateProjectMap("prj_1234567890abcdef1234", profile, [], [active, stale, candidate], null, fixture.compassHome);
-  assert.match(map.markdown, /calls · 候选/);
+  assert.match(map.markdown, /调用 · 待确认/);
   assert.match(map.markdown, /stroke-dasharray:5 4/);
-  assert.match(map.markdown, /calls · 待复查/);
+  assert.match(map.markdown, /调用 · 待复核/);
   assert.match(map.markdown, /class node_\d+ active/);
+  assert.doesNotMatch(map.markdown, /入口\\nauth|服务\\nauth/);
+  assert.match(map.path, /项目地图\.md$/);
 });
 
 test("候选元数据变化会重建派生地图", async (t) => {

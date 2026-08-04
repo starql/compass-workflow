@@ -76,6 +76,8 @@ check("最小闭环分发文件完整", () => {
     "plugins/compass-workflow/core/documents.mjs",
     "plugins/compass-workflow/core/document-store.mjs",
     "plugins/compass-workflow/core/profile.mjs",
+    "plugins/compass-workflow/core/presentation.mjs",
+    "plugins/compass-workflow/core/auto-learning.mjs",
     "plugins/compass-workflow/core/validation.mjs",
     "plugins/compass-workflow/core/record-fingerprint.mjs",
     "plugins/compass-workflow/core/review-queue.mjs",
@@ -86,6 +88,7 @@ check("最小闭环分发文件完整", () => {
     "plugins/compass-workflow/core/views.mjs",
     "plugins/compass-workflow/core/service.mjs",
     "plugins/compass-workflow/scripts/compass-cli.mjs",
+    "plugins/compass-workflow/scripts/auto-learning-hook.mjs",
     "plugins/compass-workflow/skills/compass-workflow/SKILL.md",
     "plugins/compass-workflow/mcp/src/server.mjs",
     "plugins/compass-workflow/mcp/dist/server.mjs",
@@ -119,6 +122,7 @@ check("最小闭环分发文件完整", () => {
     "tests/compass-v1.3/adapters-maintenance.test.mjs",
     "tests/compass-v1.3/mcp-maintenance.test.mjs",
     "tests/compass-v1.3/skill-maintenance.test.mjs",
+    "tests/compass-v1.6/auto-learning-hook.test.mjs",
     "docs/product/modules/progressive-documents.md",
   ]);
   if (statSync(absolute("plugins/compass-workflow/mcp/dist/server.mjs")).size < 1_000) {
@@ -138,9 +142,16 @@ check("Codex 插件正确接入 Skill 与 MCP", () => {
   if (config.mcpServers?.compass?.cwd !== ".") throw new Error("MCP cwd 必须是插件根目录");
 });
 
-check("插件不注册自动 Hook", () => {
+check("插件只注册受控自动学习 Hook", () => {
   const hooks = json("plugins/compass-workflow/hooks/hooks.json");
-  if (Object.keys(hooks.hooks || {}).length) throw new Error("显式激活模式不能注册自动 Hook");
+  const source = JSON.stringify(hooks);
+  for (const event of ["UserPromptSubmit", "Stop"]) {
+    if (!hooks.hooks?.[event]?.length) throw new Error(`缺少 ${event} 自动学习 Hook`);
+  }
+  for (const phrase of ["auto-learning-hook.mjs", "timeout"]) {
+    if (!source.includes(phrase)) throw new Error(`自动学习 Hook 缺少：${phrase}`);
+  }
+  if (source.includes('"async":true')) throw new Error("自动学习 Hook 不应启动不可去重的异步进程");
 });
 
 check("分发包不包含旧罗盘运行时", () => {
@@ -161,7 +172,7 @@ check("分发包不包含旧罗盘运行时", () => {
 
 check("唯一 Skill 已切换到项目认知闭环", () => {
   const skill = read("plugins/compass-workflow/skills/compass-workflow/SKILL.md");
-  for (const phrase of ["明确", "罗盘", "记住", "查看", "事实", "关系", "项目地图", "待复查", "不注册"]) {
+  for (const phrase of ["明确", "罗盘", "记住", "查看", "事实", "关系", "项目地图", "待复查", "stop_hook_active"]) {
     if (!skill.includes(phrase)) throw new Error(`Skill 缺少关键契约：${phrase}`);
   }
   for (const retired of ["罗盘开工", "罗盘收工", "罗盘目标", "实施切片", "切片审阅"]) {
@@ -172,6 +183,7 @@ check("唯一 Skill 已切换到项目认知闭环", () => {
 check("Core 与 CLI 保持零运行时依赖", () => {
   const files = [
     "plugins/compass-workflow/core/atomic-store.mjs",
+    "plugins/compass-workflow/core/auto-learning.mjs",
     "plugins/compass-workflow/core/baseline.mjs",
     "plugins/compass-workflow/core/candidates.mjs",
     "plugins/compass-workflow/core/cognitive-model.mjs",
@@ -199,6 +211,7 @@ check("Core 与 CLI 保持零运行时依赖", () => {
     "plugins/compass-workflow/core/views.mjs",
     "plugins/compass-workflow/core/validation.mjs",
     "plugins/compass-workflow/scripts/compass-cli.mjs",
+    "plugins/compass-workflow/scripts/auto-learning-hook.mjs",
     "plugins/compass-workflow/scripts/compass-doctor.mjs",
     "plugins/compass-workflow/scripts/compass-export.mjs",
   ];
@@ -303,6 +316,32 @@ check("1.4 有证据行为场景已接入分发层", () => {
   for (const phrase of ["verifyScenarioRecord", "relationDependencyFingerprint", "sequenceDiagram"]) if (!sources.includes(phrase)) throw new Error(`1.4 实现缺少关键契约：${phrase}`);
 });
 
+check("1.5 分级可信自动沉淀已接入分发层", () => {
+  const mcp = read("plugins/compass-workflow/mcp/src/server.mjs");
+  const skill = read("plugins/compass-workflow/skills/compass-workflow/SKILL.md");
+  const candidates = read("plugins/compass-workflow/core/candidates.mjs");
+  const service = read("plugins/compass-workflow/core/service.mjs");
+  for (const phrase of ["可靠认知自动沉淀", "例外审核"]) {
+    if (!mcp.includes(phrase) && !skill.includes(phrase)) throw new Error(`1.5 分发层缺少：${phrase}`);
+  }
+  for (const phrase of ["classifyCandidateSettlement", "explicit-user-statement", "verified-evidence", "auto-settle-candidate"]) {
+    if (!`${candidates}\n${service}`.includes(phrase)) throw new Error(`1.5 Core 缺少关键契约：${phrase}`);
+  }
+});
+
+check("1.6 有界自动学习 Hook 已接入分发层", () => {
+  const mcp = read("plugins/compass-workflow/mcp/src/server.mjs");
+  const service = read("plugins/compass-workflow/core/service.mjs");
+  const hook = read("plugins/compass-workflow/scripts/auto-learning-hook.mjs");
+  const skill = read("plugins/compass-workflow/skills/compass-workflow/SKILL.md");
+  for (const phrase of ["configure_auto_learning", "complete_auto_learning_cycle"]) {
+    if (!mcp.includes(phrase) || !skill.includes(phrase)) throw new Error(`1.6 对外契约缺少：${phrase}`);
+  }
+  for (const phrase of ["prepareAutoLearningStop", "lastProcessedFingerprint", "resolveWorkspaceBinding", "workspaceCwd", "stop_hook_active", "turn_id"]) {
+    if (!`${service}\n${hook}`.includes(phrase)) throw new Error(`1.6 有界 Hook 缺少：${phrase}`);
+  }
+});
+
 check("最小闭环方案已纳入仓库", () => {
   requirePaths([
     "docs/superpowers/plans/2026-07-30-compass-minimum-knowledge-visual-loop.md",
@@ -315,6 +354,8 @@ check("最小闭环方案已纳入仓库", () => {
     "docs/research/compass-v1.4-behavior-views-source-audit.md",
     "docs/research/compass-v1.4-existing-logic-map.md",
     "docs/superpowers/plans/2026-07-31-compass-v1.4-evidence-backed-behavior-scenarios.md",
+    "docs/superpowers/plans/2026-08-03-compass-v1.5-tiered-auto-settlement.md",
+    "docs/superpowers/plans/2026-08-03-compass-v1.6-bounded-auto-learning-hook.md",
   ]);
 });
 

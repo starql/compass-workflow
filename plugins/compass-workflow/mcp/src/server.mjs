@@ -146,6 +146,27 @@ const tools = [
     }, ["cwd"]),
   },
   {
+    name: "configure_auto_learning",
+    description: "按项目开启、关闭或查询受控的罗盘自动增量学习；可将非 Git 父工作区入口显式绑定到目标 Git 项目。",
+    action: "configureAutoLearning",
+    coreValidation: true,
+    inputSchema: objectSchema({
+      cwd: { type: "string", minLength: 1 },
+      workspaceCwd: { type: "string", minLength: 1 },
+      enabled: { type: "boolean" },
+      mode: { type: "string", enum: ["trusted"] },
+    }, ["cwd"]),
+  },
+  {
+    name: "complete_auto_learning_cycle",
+    description: "标记当前 Git 增量已经完成罗盘学习处理，供受控 Hook 收尾去重。",
+    action: "completeAutoLearningCycle",
+    coreValidation: true,
+    inputSchema: objectSchema({
+      cwd: { type: "string", minLength: 1 },
+    }, ["cwd"]),
+  },
+  {
     name: "remember",
     description: "保存用户明确确认的项目经验或约束。",
     action: "remember",
@@ -233,7 +254,7 @@ const tools = [
   },
   {
     name: "propose_knowledge",
-    description: "将罗盘激活期间发现的高价值事件提交为可审核候选。",
+    description: "提交罗盘激活期间发现的高价值事件；可靠认知自动沉淀，推断、证据不足和冲突进入例外审核。",
     action: "proposeKnowledge",
     inputSchema: objectSchema({
       cwd: { type: "string", minLength: 1 },

@@ -128,6 +128,21 @@ function validateRecordHistory(input) {
   pagination(input);
 }
 
+function validateConfigureAutoLearning(input) {
+  string(input.cwd, "cwd");
+  if (input.workspaceCwd !== undefined) string(input.workspaceCwd, "workspaceCwd");
+  if (input.enabled !== undefined && typeof input.enabled !== "boolean") {
+    throw new CompassError("invalid_input", "enabled 必须是布尔值。");
+  }
+  if (input.mode !== undefined && input.mode !== "trusted") {
+    throw new CompassError("invalid_input", "mode 当前只支持 trusted。");
+  }
+}
+
+function validateCompleteAutoLearning(input) {
+  string(input.cwd, "cwd");
+}
+
 const validators = {
   updateCoverage: validateUpdateCoverage,
   upsertProjectModule: validateProjectModule,
@@ -140,6 +155,8 @@ const validators = {
   confirmRecordMaintenance: validateMaintenanceCandidateMutation,
   rejectRecordMaintenance: validateMaintenanceCandidateMutation,
   recordHistory: validateRecordHistory,
+  configureAutoLearning: validateConfigureAutoLearning,
+  completeAutoLearningCycle: validateCompleteAutoLearning,
 };
 
 export function validateCompassAction(action, input) {

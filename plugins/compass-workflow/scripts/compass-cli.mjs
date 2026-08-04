@@ -30,6 +30,8 @@ const commands = {
   "reject-record-maintenance": "rejectRecordMaintenance",
   "record-history": "recordHistory",
   "behavior-view": "behaviorView",
+  "auto-learning": "configureAutoLearning",
+  "complete-auto-learning": "completeAutoLearningCycle",
   doctor: "doctor",
   export: "exportData",
 };
@@ -67,6 +69,7 @@ try {
   if (!action) throw new CompassError("invalid_input", "未知命令。");
   const input = await readInput();
   assignArgument(input, "cwd", "--cwd");
+  assignArgument(input, "workspaceCwd", "--workspace-cwd");
   assignArgument(input, "query", "--query");
   assignArgument(input, "module", "--module");
   assignArgument(input, "moduleId", "--module-id");
@@ -74,6 +77,9 @@ try {
   assignArgument(input, "recordId", "--record-id");
   assignArgument(input, "cursor", "--cursor");
   assignDecimalArgument(input, "limit", "--limit");
+  if (process.argv.includes("--enable")) input.enabled = true;
+  if (process.argv.includes("--disable")) input.enabled = false;
+  assignArgument(input, "mode", "--mode");
   if (process.argv.includes("--repair-locks")) input.repairLocks = true;
   const result = await new CompassService().run(action, input);
   process.stdout.write(`${JSON.stringify(result)}\n`);

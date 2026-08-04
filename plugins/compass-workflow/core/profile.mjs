@@ -77,6 +77,16 @@ function profileDefaults(project) {
     summary: "",
     modules: [],
     coverage: { status: "partial", paths: [], unknowns: [] },
+    autoLearning: {
+      enabled: false,
+      mode: "trusted",
+      configuredAt: null,
+      lastProcessedAt: null,
+      lastProcessedCommit: null,
+      lastProcessedFingerprint: null,
+      lastPromptedAt: null,
+      lastPromptedTurnId: null,
+    },
     createdAt: now,
     updatedAt: now,
   };

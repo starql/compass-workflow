@@ -19,7 +19,7 @@
     {
       "moduleId": "mod_auth",
       "moduleKey": "auth",
-      "label": "认证 [Auth]",
+      "label": "认证",
       "states": { "active": 1, "candidate": 1, "needsReview": 1, "conflicts": 1, "unknowns": 1 },
       "candidateOnly": false,
       "unknownOnly": false,

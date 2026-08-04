@@ -4,7 +4,7 @@ import { join } from "node:path";
 import test from "node:test";
 import { pluginRoot, readJson, repoRoot } from "./helpers.mjs";
 
-test("插件分发包声明独立 MCP 服务且不注册自动 Hook", async () => {
+test("插件分发包声明独立 MCP 服务和受控自动学习 Hook", async () => {
   const packageJson = await readJson(join(repoRoot, "package.json"));
   const codexManifest = await readJson(
     join(pluginRoot, ".codex-plugin", "plugin.json"),
@@ -35,7 +35,14 @@ test("插件分发包声明独立 MCP 服务且不注册自动 Hook", async () =
     "MCP 配置应从插件根目录启动单文件构建产物",
   );
   assert.equal(mcpConfig.mcpServers.compass.cwd, ".");
-  assert.deepEqual(hooks.hooks || {}, {});
+  assert.deepEqual(Object.keys(hooks.hooks || {}).sort(), ["Stop", "UserPromptSubmit"]);
+  for (const event of ["Stop", "UserPromptSubmit"]) {
+    const handlers = hooks.hooks[event].flatMap((group) => group.hooks || []);
+    assert.equal(handlers.length, 1);
+    assert.equal(handlers[0].type, "command");
+    assert.match(handlers[0].command, /auto-learning-hook\.mjs/);
+    assert.ok(handlers[0].timeout <= 5, `${event} Hook 必须保持短超时`);
+  }
 
   const sourcePath = join(pluginRoot, "mcp", "src", "server.mjs");
   const bundlePath = join(pluginRoot, "mcp", "dist", "server.mjs");

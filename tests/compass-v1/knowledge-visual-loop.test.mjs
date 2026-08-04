@@ -109,16 +109,16 @@ test("真实文件变化驱动关系失效、地图重建、重新确认和后�
     "derived",
     "views",
   );
-  const markdownPath = join(viewsDir, "module-auth.md");
   const metadataPath = join(viewsDir, "module-auth.json");
 
   const firstMap = await service.projectMap({
     cwd: fixture.projectRoot,
     module: "auth",
   });
+  const markdownPath = firstMap.path;
   const firstMarkdown = getMapMarkdown(firstMap);
   assert.match(firstMarkdown, /```mermaid[\s\S]*flowchart LR/);
-  assert.match(firstMarkdown, /calls/);
+  assert.match(firstMarkdown, /调用/);
   assert.ok(firstMarkdown.includes(fact.id), "地图应列出事实记录 ID");
   assert.ok(firstMarkdown.includes(relation.id), "地图应列出关系记录 ID");
   assert.match(firstMarkdown, /src\/(?:entry|service)\.mjs/);
@@ -189,7 +189,7 @@ test("真实文件变化驱动关系失效、地图重建、重新确认和后�
   });
   const staleMarkdown = getMapMarkdown(staleMap);
   assert.ok(staleMarkdown.includes(relation.id));
-  assert.match(staleMarkdown, /needs-review|待复查/);
+  assert.match(staleMarkdown, /待复核/);
 
   const refreshedRelation = await service.upsertRelation({
     cwd: fixture.projectRoot,
@@ -210,7 +210,7 @@ test("真实文件变化驱动关系失效、地图重建、重新确认和后�
   });
   const restoredMarkdown = getMapMarkdown(restoredMap);
   assert.ok(restoredMarkdown.includes(relation.id));
-  assert.match(restoredMarkdown, /active|当前|有效/);
+  assert.match(restoredMarkdown, /当前/);
 
   assert.deepEqual(await listProjectFiles(fixture.projectRoot), originalProjectFiles);
 });

@@ -1,4 +1,13 @@
 import { CompassError } from "./errors.mjs";
+import {
+  authorityLabel,
+  documentStem,
+  lifecycleLabel,
+  moduleDisplayLabel,
+  recordKindLabel,
+  relationTypeLabel,
+  verificationLabel,
+} from "./presentation.mjs";
 import { renderBehaviorView } from "./scenario-renderer.mjs";
 
 function compareCodePoints(left, right) {
@@ -44,7 +53,7 @@ function moduleKey(module) {
 }
 
 function moduleLabel(module) {
-  return text(module?.label || moduleKey(module));
+  return text(moduleDisplayLabel(module));
 }
 
 function stateCount(module, name) {
@@ -59,10 +68,7 @@ function moduleStyle(module) {
 }
 
 function statusLabel(lifecycle) {
-  if (lifecycle === "active") return "当前";
-  if (lifecycle === "candidate") return "候选";
-  if (lifecycle === "needs-review") return "待复核";
-  return text(lifecycle) || "未知";
+  return lifecycleLabel(lifecycle);
 }
 
 function recordLabel(record) {
@@ -294,16 +300,54 @@ function effectiveOpenConflicts(model, records, additionalConflicts = []) {
 
 function renderRecordList(records, empty, options = {}) {
   if (!records.length) return [`- ${empty}`];
-  return records.map((record) => {
+  return records.map((record, index) => {
     const title = record.title || record.content || "未命名记录";
-    if (options.compact) return `- [${escapeMarkdown(record.id)}] ${escapeMarkdown(title)}`;
-    const verification = record?.verification?.status ? `；验证：${escapeMarkdown(record.verification.status)}` : "";
-    const revision = record?.revision === undefined ? "" : `；revision：${escapeMarkdown(record.revision)}`;
+    if (options.compact) return `${index + 1}. ${escapeMarkdown(title)}`;
+    const verification = record?.verification?.status ? `；验证：${escapeMarkdown(verificationLabel(record.verification.status))}` : "";
+    const revision = record?.revision === undefined ? "" : `；版本：${escapeMarkdown(record.revision)}`;
     const detail = options.includeContent !== false && record.content && record.content !== title
       ? `：${escapeMarkdown(record.content)}`
       : "";
-    return `- [${escapeMarkdown(record.id)}] ${escapeMarkdown(title)}${detail}（${escapeMarkdown(record.authority)} / ${statusLabel(record.lifecycle)}${revision}${verification}）`;
+    const kind = record.kind === "relation" || record.relationType
+      ? `${recordKindLabel(record)}（${relationTypeLabel(record.relationType)}）`
+      : recordKindLabel(record);
+    return `${index + 1}. **${escapeMarkdown(title)}**${detail}（${escapeMarkdown(kind)}；${escapeMarkdown(authorityLabel(record.authority))}；${statusLabel(record.lifecycle)}${revision}${verification}）`;
   });
+}
+
+function renderRecordIndex(records, empty = "尚无技术索引。") {
+  if (!records.length) return [`- ${empty}`];
+  return [
+    "| 标题 | 类型 | 状态 | 记录号 |",
+    "| --- | --- | --- | --- |",
+    ...records.map((record) => `| ${escapeMarkdown(record.title || record.content || "未命名记录")} | ${escapeMarkdown(recordKindLabel(record))} | ${statusLabel(record.lifecycle)} | \`${String(record.id).replaceAll("`", "\\`")}\` |`),
+  ];
+}
+
+function uniqueDocumentPaths(items, directory, labelFor, fallback) {
+  const used = new Set();
+  const paths = new Map();
+  for (const item of items) {
+    const id = item.id || moduleId(item);
+    const stem = documentStem(labelFor(item), fallback);
+    let outputPath = `${directory}/${stem}.md`;
+    let suffix = 2;
+    while (used.has(outputPath)) {
+      outputPath = `${directory}/${stem}-${suffix}.md`;
+      suffix += 1;
+    }
+    used.add(outputPath);
+    paths.set(id, outputPath);
+  }
+  return paths;
+}
+
+function moduleDocumentPaths(modules) {
+  return uniqueDocumentPaths(modules, "模块认知", moduleLabel, "未命名模块");
+}
+
+function scenarioDocumentPaths(scenarios) {
+  return uniqueDocumentPaths(scenarios, "行为场景", (item) => item.title, "未命名场景");
 }
 
 function renderMermaid(model) {
@@ -323,7 +367,7 @@ function renderMermaid(model) {
   crossRelations.forEach((relation, indexPosition) => {
     const from = index.get(text(relation.from?.module).toLowerCase());
     const to = index.get(text(relation.to?.module).toLowerCase());
-    lines.push(`  ${nodeIds.get(from)} -->|"${escapeMermaid(`${relation.relationType} · ${statusLabel(relation.lifecycle)}`)}"| ${nodeIds.get(to)}`);
+    lines.push(`  ${nodeIds.get(from)} -->|"${escapeMermaid(`${relationTypeLabel(relation.relationType)} · ${statusLabel(relation.lifecycle)}`)}"| ${nodeIds.get(to)}`);
     const style = relation.lifecycle === "needs-review"
       ? "stroke:#c53030,stroke-width:3px,stroke-dasharray:3 3"
       : relation.lifecycle === "candidate"
@@ -340,8 +384,8 @@ function renderMermaid(model) {
   return { markdown: lines.join("\n"), crossRelations };
 }
 
-function moduleLink(module) {
-  return `[${escapeMarkdown(moduleLabel(module))}](modules/${moduleId(module)}.md)`;
+function moduleLink(module, outputPaths) {
+  return `[${escapeMarkdown(moduleLabel(module))}](${outputPaths.get(moduleId(module))})`;
 }
 
 export function renderProjectOverview(model) {
@@ -356,10 +400,14 @@ export function renderProjectOverview(model) {
   const observedPaths = uniqueSorted(model?.observedPaths || model?.coverage?.paths || profile?.coverage?.paths || []);
   const globalUnknowns = allUnknowns(model).filter((unknown) => !(unknown?.modules || []).length && unknown?.status !== "resolved");
   const conflicts = effectiveOpenConflicts(model, [...records, ...relations]);
+  const modulePaths = moduleDocumentPaths(modules);
+  const scenarios = (model?.scenarios || []).filter((item) => !item.candidate);
+  const scenarioPaths = scenarioDocumentPaths(scenarios);
+  const recordById = new Map([...records, ...relations].map((record) => [record.id, record]));
   const lines = [
     `# ${escapeMarkdown(profile.displayName || "当前项目")} 项目认知总览`,
     "",
-    "> 本页由罗盘权威记录派生，可随时重建；状态如实区分当前、候选、待复核、冲突与未知。",
+    "> 本页由罗盘权威记录派生，可随时重建；状态如实区分当前、待确认、待复核、冲突与未知。",
     "",
     "## 项目画像",
     "",
@@ -375,9 +423,9 @@ export function renderProjectOverview(model) {
     "",
     "## 模块认知状态",
     "",
-    "| 模块 | 当前 | 候选 | 待复核 | 冲突 | 未知 |",
+    "| 模块 | 当前 | 待确认 | 待复核 | 冲突 | 未知 |",
     "| --- | ---: | ---: | ---: | ---: | ---: |",
-    ...(modules.length ? modules.map((item) => `| ${moduleLink(item)} | ${stateCount(item, "active")} | ${stateCount(item, "candidate")} | ${stateCount(item, "needsReview") || stateCount(item, "needs-review")} | ${stateCount(item, "conflicts")} | ${stateCount(item, "unknowns")} |`) : ["| - | 0 | 0 | 0 | 0 | 0 |"]),
+    ...(modules.length ? modules.map((item) => `| ${moduleLink(item, modulePaths)} | ${stateCount(item, "active")} | ${stateCount(item, "candidate")} | ${stateCount(item, "needsReview") || stateCount(item, "needs-review")} | ${stateCount(item, "conflicts")} | ${stateCount(item, "unknowns")} |`) : ["| - | 0 | 0 | 0 | 0 | 0 |"]),
     "",
     "## 项目级事实与经验",
     "",
@@ -385,12 +433,12 @@ export function renderProjectOverview(model) {
     "",
     "## 行为场景",
     "",
-    ...((model?.scenarios || []).filter((item) => !item.candidate).map((item) => `- [${escapeMarkdown(item.title)}](scenarios/${item.id}.md) · ${escapeMarkdown(item.lifecycle)} · revision ${item.revision}`) || []),
+    ...(scenarios.length ? scenarios.map((item) => `- [${escapeMarkdown(item.title)}](${scenarioPaths.get(item.id)}) · ${statusLabel(item.lifecycle)} · 版本 ${item.revision}`) : ["- 暂无正式行为场景。"]),
     "",
     "## 冲突与待复核",
     "",
     ...renderRecordList(records.filter((record) => record.lifecycle === "needs-review"), "暂无待复核记录。"),
-    ...conflicts.map((conflict) => `- [${escapeMarkdown(conflict.id)}] 关联记录：${escapeMarkdown((conflict.recordIds || []).join(", "))}`),
+    ...conflicts.map((conflict) => `- 存在认知冲突：${escapeMarkdown((conflict.recordIds || []).map((id) => recordById.get(id)?.title || "未命名记录").join("；"))}`),
     "",
     "## 已观察范围",
     "",
@@ -399,19 +447,18 @@ export function renderProjectOverview(model) {
     "",
     "## 未知区域",
     "",
-    ...(globalUnknowns.length ? globalUnknowns.map((unknown) => `- [${escapeMarkdown(unknown.id)}] ${escapeMarkdown(unknown.content)}`) : ["- 暂无项目级未知区域。"]),
+    ...(globalUnknowns.length ? globalUnknowns.map((unknown) => `- ${escapeMarkdown(unknown.content)}`) : ["- 暂无项目级未知区域。"]),
     "",
     "## 来源索引",
     "",
-    ...renderRecordList(
+    ...renderRecordIndex(
       [...records, ...relations].sort((left, right) => compareCodePoints(left.id, right.id)),
       "尚无可索引记录。",
-      { compact: true },
     ),
     "",
     "## 导航",
     "",
-    ...(modules.length ? modules.map((item) => `- 查看 ${escapeMarkdown(moduleKey(item))} 模块认知`) : ["- 尚无可查看的模块认知页。"]),
+    ...(modules.length ? modules.map((item) => `- 查看 ${moduleLink(item, modulePaths)}模块认知`) : ["- 尚无可查看的模块认知页。"]),
     "",
   ];
   return lines.join("\n");
@@ -438,11 +485,11 @@ export function renderModuleDocument(model, requestedModule) {
   const lines = [
     `# ${escapeMarkdown(moduleLabel(module))} 模块认知`,
     "",
-    `> moduleId：\`${escapeMarkdown(moduleId(module))}\`；本页仅渲染已有权威记录及其当前状态。`,
+    "> 本页仅渲染已有权威记录及其当前状态；机器身份保存在派生清单中。",
     "",
     "## 当前事实",
     "",
-    ...renderRecordList(facts, candidates.length ? "当前只有候选或尚无正式事实。" : "尚无正式事实。"),
+    ...renderRecordList(facts, candidates.length ? "当前只有待确认记录或尚无正式事实。" : "尚无正式事实。"),
     "",
     "## 关系视图",
     "",
@@ -454,16 +501,16 @@ export function renderModuleDocument(model, requestedModule) {
     "",
     "## 行为场景",
     "",
-    ...(scenarios.length ? scenarios.map((item) => `- [${escapeMarkdown(item.title)}](../scenarios/${item.id}.md) · ${escapeMarkdown(item.lifecycle)}`) : ["- 暂无关联行为场景。"]),
+    ...(scenarios.length ? scenarios.map((item) => `- ${escapeMarkdown(item.title)} · ${statusLabel(item.lifecycle)}`) : ["- 暂无关联行为场景。"]),
     "",
-    "## 候选认知",
+    "## 待确认认知",
     "",
-    ...renderRecordList(candidates, "暂无候选认知。"),
+    ...renderRecordList(candidates, "暂无待确认认知。"),
     "",
     "## 待复核与冲突",
     "",
     ...renderRecordList(review, "暂无待复核记录。"),
-    ...conflicts.map((conflict) => `- [${escapeMarkdown(conflict.id)}] 关联记录：${escapeMarkdown((conflict.recordIds || []).join(", "))}`),
+    ...conflicts.map((conflict) => `- 存在认知冲突：${escapeMarkdown((conflict.recordIds || []).map((id) => [...records, ...relations].find((record) => record.id === id)?.title || "未命名记录").join("；"))}`),
     "",
     "## 证据路径",
     "",
@@ -471,11 +518,15 @@ export function renderModuleDocument(model, requestedModule) {
     "",
     "## 未知区域",
     "",
-    ...(unknowns.length ? unknowns.map((unknown) => `- [${escapeMarkdown(unknown.id)}] ${escapeMarkdown(unknown.content)}`) : ["- 暂无该模块的明确未知区域。"]),
+    ...(unknowns.length ? unknowns.map((unknown) => `- ${escapeMarkdown(unknown.content)}`) : ["- 暂无该模块的明确未知区域。"]),
+    "",
+    "## 技术索引",
+    "",
+    ...renderRecordIndex([...records, ...relations].sort((left, right) => compareCodePoints(left.id, right.id))),
     "",
     "## 导航",
     "",
-    "- 查看项目认知总览",
+    "- [查看项目认知总览](../项目认知总览.md)",
     "",
   ];
   return lines.join("\n");
@@ -483,11 +534,14 @@ export function renderModuleDocument(model, requestedModule) {
 
 export function planProjectDocuments(model) {
   const modules = [...(model?.modules || [])].sort((left, right) => compareCodePoints(moduleId(left), moduleId(right)));
+  const scenarios = (model?.scenarios || []).filter((scenario) => !scenario.candidate);
+  const modulePaths = moduleDocumentPaths(modules);
+  const scenarioPaths = scenarioDocumentPaths(scenarios);
   return [
     {
       sectionId: "overview",
       documentType: "overview",
-      outputPath: "project-overview.md",
+      outputPath: "项目认知总览.md",
       sourceKeys: uniqueSorted(["profile:displayName", "profile:summary", "profile:modules", "coverage:paths", ...allRecords(model).map((record) => `record:${record.id}`), ...allRelations(model).map((relation) => `record:${relation.id}`), ...allUnknowns(model).map((unknown) => `unknown:${unknown.id}`), ...(model?.conflicts || []).map((conflict) => `conflict:${conflict.id}`)]),
       sourceProjection: overviewSourceProjection(model),
       markdown: renderProjectOverview(model),
@@ -496,7 +550,7 @@ export function planProjectDocuments(model) {
       sectionId: `module:${moduleId(module)}`,
       documentType: "module",
       moduleId: moduleId(module),
-      outputPath: `modules/${moduleId(module)}.md`,
+      outputPath: modulePaths.get(moduleId(module)),
       sourceKeys: uniqueSorted([
         "profile:modules",
         ...recordsForModule(model, module).map((record) => `record:${record.id}`),
@@ -506,10 +560,10 @@ export function planProjectDocuments(model) {
       sourceProjection: moduleSourceProjection(model, module),
       markdown: renderModuleDocument(model, module),
     })),
-    ...(model?.scenarios || []).filter((scenario) => !scenario.candidate).map((scenario) => ({
+    ...scenarios.map((scenario) => ({
       sectionId: `scenario:${scenario.id}`,
       documentType: "scenario",
-      outputPath: `scenarios/${scenario.id}.md`,
+      outputPath: scenarioPaths.get(scenario.id),
       sourceKeys: uniqueSorted([
         `scenario:${scenario.id}`,
         ...(scenario.participants || []).filter((item) => item.type === "module").map((item) => `module:${item.moduleId}`),

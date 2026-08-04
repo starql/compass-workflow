@@ -12,7 +12,7 @@ test("同 position 依 stepId 稳定排序，response 保持显式方向", () =>
   assert.ok(output.indexOf("part_b->>part_a: a") < output.indexOf("part_a-->>part_b: z"));
 });
 
-test("场景候选确认、时序视图与关系失效形成最小闭环", async (t) => {
+test("场景自动沉淀、时序视图与关系失效形成最小闭环", async (t) => {
   const fixture = await createFixture(t);
   const service = new CompassService({ home: fixture.compassHome });
   const module = await service.run("upsertProjectModule", { cwd: fixture.projectRoot, key: "auth", label: "认证" });
@@ -23,18 +23,17 @@ test("场景候选确认、时序视图与关系失效形成最小闭环", async
   };
   const directCandidate = await service.run("proposeKnowledge", directInput);
   const mergedCandidate = await service.run("proposeKnowledge", { ...directInput, source: { type: "verification", reference: "direct-b" } });
-  assert.equal(mergedCandidate.data.action, "merge-candidate");
-  assert.deepEqual(mergedCandidate.data.record.participants.map((item) => item.participantId), directCandidate.data.record.participants.map((item) => item.participantId));
-  assert.deepEqual(mergedCandidate.data.record.steps.map((item) => item.stepId), directCandidate.data.record.steps.map((item) => item.stepId));
+  assert.equal(directCandidate.data.record.lifecycle, "active");
+  assert.deepEqual(directCandidate.data.settlement, { mode: "automatic", status: "active", reasonCode: "verified-evidence" });
+  assert.equal(mergedCandidate.data.action, "noop");
+  assert.equal(mergedCandidate.data.record, null);
   const forged = await service.run("proposeKnowledge", { ...directInput, title: "伪造依赖", content: "不能伪造依赖快照", steps: [{ ...directInput.steps[0], relationId: "rel_fake", relationRevision: 1, relationFingerprint: "sha256:fake" }] });
   assert.equal(forged.ok, false);
   const emptyPath = await service.run("proposeKnowledge", { ...directInput, title: "空证据", content: "空证据不能通过", steps: [{ ...directInput.steps[0], evidence: [{}] }] });
   assert.equal(emptyPath.ok, false);
   const blankPath = await service.run("proposeKnowledge", { ...directInput, title: "空路径证据", content: "空路径证据不能通过", steps: [{ ...directInput.steps[0], evidence: [{ path: "" }] }] });
   assert.equal(blankPath.ok, false);
-  const rejected = await service.run("rejectCandidate", { cwd: fixture.projectRoot, id: directCandidate.data.record.id });
-  assert.equal(rejected.ok, true);
-  assert.equal((await service.run("behaviorView", { cwd: fixture.projectRoot, id: directCandidate.data.record.id })).ok, false);
+  assert.equal((await service.run("behaviorView", { cwd: fixture.projectRoot, id: directCandidate.data.record.id })).ok, true);
   const relation = await service.run("upsertRelation", {
     cwd: fixture.projectRoot, relationType: "calls", from: { label: "入口", module: "auth" }, to: { label: "认证", module: "auth" },
     evidence: [{ path: "src/service.mjs" }], title: "入口调用认证", content: "入口调用认证服务", scope: { modules: ["auth"], paths: ["src/service.mjs"] },
@@ -46,14 +45,20 @@ test("场景候选确认、时序视图与关系失效形成最小闭环", async
     steps: [{ position: 10, fromParticipantKey: "user", toParticipantKey: "auth", messageType: "sync", label: "提交凭据", relationId: relation.data.id, evidence: [] }],
   });
   assert.equal(proposal.ok, true);
+  assert.deepEqual(proposal.data.settlement, { mode: "automatic", status: "active", reasonCode: "verified-evidence" });
   const candidateView = await service.run("behaviorView", { cwd: fixture.projectRoot, id: proposal.data.record.id });
-  assert.equal(candidateView.ok, false);
+  assert.equal(candidateView.ok, true);
   const confirmed = await service.run("confirmCandidate", { cwd: fixture.projectRoot, id: proposal.data.record.id });
   assert.equal(confirmed.ok, true);
   const view = await service.run("behaviorView", { cwd: fixture.projectRoot, id: confirmed.data.id });
   assert.equal(view.ok, true);
   assert.ok(view.data.mermaid.includes("sequenceDiagram"));
   assert.ok(view.data.mermaid.includes("actor"));
+  assert.match(view.data.markdown, /状态：当前 · 版本 1 · 已验证/);
+  const readableSection = view.data.markdown.slice(0, view.data.markdown.indexOf("## 技术证据索引"));
+  assert.match(readableSection, /已确认关系/);
+  assert.doesNotMatch(readableSection, new RegExp(confirmed.data.steps[0].relationId));
+  assert.match(view.data.markdown, new RegExp(`## 技术证据索引[\\s\\S]*${confirmed.data.steps[0].relationId}`));
   const activeHistory = await service.run("recordHistory", { cwd: fixture.projectRoot, targetKind: "scenario", recordId: confirmed.data.id });
   const emptyRevision = await service.run("proposeRecordMaintenance", {
     cwd: fixture.projectRoot, targetKind: "scenario", targetRecordId: confirmed.data.id, action: "revise-record",

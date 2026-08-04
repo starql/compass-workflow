@@ -10,7 +10,7 @@ import {
 function candidateProposal(overrides = {}) {
   return {
     targetKind: "experience",
-    eventType: "user-correction",
+    eventType: "root-cause",
     title: "认证模块禁止隐式刷新令牌",
     content: "认证模块只接受调用方显式提供的令牌，不执行隐式刷新。",
     scope: {
@@ -18,7 +18,7 @@ function candidateProposal(overrides = {}) {
       paths: ["src/service.mjs"],
     },
     source: {
-      type: "user-statement",
+      type: "exploration",
       reference: "adapter-candidate-test",
     },
     value: {

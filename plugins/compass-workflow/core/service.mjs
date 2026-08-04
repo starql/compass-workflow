@@ -3,7 +3,14 @@ import { join } from "node:path";
 import { SCHEMA_VERSION } from "./constants.mjs";
 import { CompassError, failure, success } from "./errors.mjs";
 import { resolveCompassHome, projectDir, registryPath } from "./paths.mjs";
-import { resolveProject as resolveIdentity } from "./project-identity.mjs";
+import {
+  bindWorkspaceToProject,
+  inspectProjectIdentity,
+  projectIdForIdentity,
+  resolveProject as resolveIdentity,
+  resolveWorkspaceBinding,
+  validateWorkspaceBinding,
+} from "./project-identity.mjs";
 import { readJson, writeJsonAtomic } from "./atomic-store.mjs";
 import {
   ensureModuleIdentity,
@@ -27,6 +34,7 @@ import {
 } from "./memories.mjs";
 import { reviewBaselineFacts, searchBaseline, upsertBaselineFact, verifyBaselineFact } from "./baseline.mjs";
 import {
+  classifyCandidateSettlement,
   confirmCandidateRecord,
   listCandidateRecords,
   planCandidate,
@@ -67,6 +75,14 @@ import {
 import { refreshEvidenceGitMetadata, verifyEvidenceSnapshots } from "./evidence.mjs";
 import { validateRecord } from "./record-schema.mjs";
 import { auditRevisionHistory } from "./revision-doctor.mjs";
+import { moduleDisplayLabel } from "./presentation.mjs";
+import {
+  completeAutoLearningProfile,
+  configureAutoLearningProfile,
+  inspectAutoLearningSnapshot,
+  markAutoLearningPrompted,
+  normalizeAutoLearning,
+} from "./auto-learning.mjs";
 
 async function withProjectMutation(project, home, action) {
   return withProjectStateLock(project.projectId, home, async () => {
@@ -172,6 +188,15 @@ export class CompassService {
     return this.resolveProject(input);
   }
 
+  async autoLearningProject(cwd) {
+    const identity = await inspectProjectIdentity(cwd);
+    if (identity.kind === "path") {
+      const bound = await resolveWorkspaceBinding(identity.root, this.home);
+      if (bound) return bound;
+    }
+    return resolveIdentity(identity.root, this.home);
+  }
+
   async brief(input) {
     const project = await this.project(input);
     await ensureProfile(project, this.home);
@@ -218,6 +243,98 @@ export class CompassService {
     });
   }
 
+  async configureAutoLearning(input) {
+    const project = await this.autoLearningProject(input.cwd);
+    if (input.workspaceCwd) await validateWorkspaceBinding(input.workspaceCwd, project);
+    const snapshot = await inspectAutoLearningSnapshot(project.root);
+    const transaction = await withProfileTransaction(project, this.home, (profile) => (
+      configureAutoLearningProfile(profile, input, snapshot)
+    ));
+    const workspaceBinding = input.workspaceCwd && transaction.result.enabled
+      ? await bindWorkspaceToProject(input.workspaceCwd, project, this.home)
+      : project.workspaceBinding || null;
+    return {
+      projectId: project.projectId,
+      root: project.root,
+      workspaceBinding,
+      ...transaction.result,
+    };
+  }
+
+  async autoLearningStatus(input) {
+    const project = await this.autoLearningProject(input.cwd);
+    const profile = await ensureProfile(project, this.home);
+    const config = normalizeAutoLearning(profile);
+    const snapshot = config.enabled
+      ? await inspectAutoLearningSnapshot(project.root, config.lastProcessedCommit)
+      : null;
+    return {
+      projectId: project.projectId,
+      root: project.root,
+      resolution: project.resolution || "project-identity",
+      workspaceBinding: project.workspaceBinding || null,
+      ...config,
+      snapshot,
+    };
+  }
+
+  async peekAutoLearningStatus(input) {
+    const identity = await inspectProjectIdentity(input.cwd);
+    const directProjectId = projectIdForIdentity(identity);
+    const bound = identity.kind === "path"
+      ? await resolveWorkspaceBinding(identity.root, this.home)
+      : null;
+    const projectId = bound?.projectId || directProjectId;
+    const root = bound?.root || identity.root;
+    const profile = await readJson(join(projectDir(projectId, this.home), "profile.json"), null);
+    const config = normalizeAutoLearning(profile);
+    const resolution = bound?.resolution || "project-identity";
+    const workspaceRoot = bound?.workspaceRoot || null;
+    if (!config.enabled) return { projectId, root, resolution, workspaceRoot, ...config, snapshot: null };
+    const snapshot = await inspectAutoLearningSnapshot(root, config.lastProcessedCommit);
+    return { projectId, root, resolution, workspaceRoot, ...config, snapshot };
+  }
+
+  async completeAutoLearningCycle(input) {
+    const project = await this.autoLearningProject(input.cwd);
+    const profile = await ensureProfile(project, this.home);
+    const config = normalizeAutoLearning(profile);
+    const snapshot = await inspectAutoLearningSnapshot(project.root, config.lastProcessedCommit);
+    if (!snapshot.supported) throw new CompassError("invalid_input", "无法取得自动学习 Git 增量快照。");
+    const transaction = await withProfileTransaction(project, this.home, (current) => (
+      completeAutoLearningProfile(current, snapshot)
+    ));
+    return {
+      projectId: project.projectId,
+      root: project.root,
+      processedFingerprint: snapshot.fingerprint,
+      processedCommit: snapshot.head,
+      changedPaths: snapshot.changedPaths,
+      config: transaction.result,
+    };
+  }
+
+  async prepareAutoLearningStop(input) {
+    const peeked = await this.peekAutoLearningStatus({ cwd: input.cwd });
+    if (!peeked.enabled || input.stopHookActive === true) {
+      return { shouldContinue: false, project: { projectId: peeked.projectId, root: peeked.root }, config: peeked, snapshot: null };
+    }
+    const project = await this.autoLearningProject(input.cwd);
+    const profile = await ensureProfile(project, this.home);
+    const config = normalizeAutoLearning(profile);
+    const snapshot = await inspectAutoLearningSnapshot(project.root, config.lastProcessedCommit);
+    if (!snapshot.supported || snapshot.fingerprint === config.lastProcessedFingerprint) {
+      return { shouldContinue: false, project, config, snapshot };
+    }
+    if (input.turnId && config.lastPromptedTurnId === input.turnId) {
+      return { shouldContinue: false, project, config, snapshot };
+    }
+    const transaction = await withProfileTransaction(project, this.home, (current) => (
+      markAutoLearningPrompted(current, input.turnId)
+    ));
+    return { shouldContinue: true, project, config: transaction.result, snapshot };
+  }
+
   async propose(input) {
     const project = await this.project(input);
     return withProjectMutation(project, this.home, async () => {
@@ -244,6 +361,11 @@ export class CompassService {
           reasonCode: planned.reasonCode,
           matchedRecordIds: planned.matchedRecordIds,
           record: null,
+          settlement: {
+            mode: "none",
+            status: "unchanged",
+            reasonCode: planned.reasonCode === "already-active" ? "duplicate" : planned.reasonCode,
+          },
         };
       }
 
@@ -263,11 +385,37 @@ export class CompassService {
         await recordCandidateConflict(project.projectId, [...planned.matchedRecordIds, record.id], this.home);
       }
       await registerRecordModulesWithinState(project, this.home, record);
+
+      let settlement = planned.action === "mark-conflict"
+        ? { mode: "review", status: "review-required", reasonCode: "conflict" }
+        : { ...classifyCandidateSettlement(proposal, record), status: "review-required" };
+      if (settlement.mode === "automatic") {
+        try {
+          record = await confirmCandidateRecord(
+            project.projectId,
+            record.id,
+            project.root,
+            this.home,
+            { mode: "automatic" },
+          );
+          settlement.status = "active";
+        } catch (error) {
+          if (!(error instanceof CompassError) || error.code !== "invalid_input") throw error;
+          settlement = {
+            mode: "review",
+            status: "review-required",
+            reasonCode: "evidence-verification-failed",
+          };
+          record = (await listCandidateRecords(project.projectId, this.home))
+            .find((item) => item.id === record.id) || record;
+        }
+      }
       return {
         action: planned.action,
         reasonCode: planned.reasonCode,
         matchedRecordIds: planned.matchedRecordIds,
         record,
+        settlement,
       };
     });
   }
@@ -805,7 +953,7 @@ export class CompassService {
     const project = await this.project(input);
     return withProjectMutation(project, this.home, async () => {
       const record = await findCurrentRecord(project.projectId, "scenario", input.id, this.home);
-      if (record.candidate || record.authority === "ai-inferred" || !["active", "needs-review"].includes(record.lifecycle)) throw new CompassError("invalid_input", "只有正式 current 场景可以查看行为视图。");
+      if (record.candidate || record.authority === "ai-inferred" || !["active", "needs-review"].includes(record.lifecycle)) throw new CompassError("invalid_input", "只有正式的当前场景可以查看行为视图。");
       const current = await verifyScenarioRecord(project.projectId, record.id, project.root, this.home);
       const profile = await ensureProfileWithinState(project, this.home);
       return { record: current, ...renderBehaviorView(current, profile) };
@@ -839,7 +987,7 @@ export class CompassService {
         .map((module) => ({
           moduleId: module.moduleId,
           moduleKey: module.moduleKey,
-          label: module.label,
+          label: moduleDisplayLabel(module),
           aliases: module.aliases || [],
         }))
         .sort((left, right) => codePointCompare(left.moduleKey, right.moduleKey));

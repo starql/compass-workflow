@@ -15,6 +15,7 @@ const CHANGE_ACTIONS = new Set([
   "legacy-snapshot",
   "direct-update",
   "confirm-candidate",
+  "auto-settle-candidate",
   "refresh-evidence",
   "revise-record",
   "retire-record",

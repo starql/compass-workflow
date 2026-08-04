@@ -46,6 +46,12 @@ const proposalFields = new Set([
   "participants",
   "steps",
 ]);
+const explicitUserEvents = new Set([
+  "user-correction",
+  "decision",
+  "constraint",
+  "rejected-approach",
+]);
 
 function isPlainObject(value) {
   return Boolean(value) && typeof value === "object" && !Array.isArray(value);
@@ -330,6 +336,49 @@ export function planCandidate(projectId, input, records = []) {
   );
 }
 
+function hasVerifiedRecordEvidence(input, record) {
+  if (!isPlainObject(record)) return false;
+  return record.kind === input.targetKind
+    && Array.isArray(record.evidence)
+    && record.evidence.some((item) => typeof item?.path === "string" && item.path.trim())
+    && record.verification?.status === "verified"
+    && record.verification?.requiresReconfirmation === false;
+}
+
+export function classifyCandidateSettlement(input, record = null) {
+  if (!isPlainObject(input)) {
+    throw new CompassError("invalid_input", "自动沉淀分级输入必须是对象。");
+  }
+  if (
+    input.targetKind === "experience"
+    && input.source?.type === "user-statement"
+    && explicitUserEvents.has(input.eventType)
+  ) {
+    return { mode: "automatic", reasonCode: "explicit-user-statement" };
+  }
+  if (
+    ["baseline-fact", "relation"].includes(input.targetKind)
+    && (
+      hasVerifiedRecordEvidence(input, record)
+      || (
+        record === null
+        && Array.isArray(input.evidence)
+        && input.evidence.length > 0
+        && (
+          (input.targetKind === "baseline-fact" && input.eventType === "verified-fact")
+          || (input.targetKind === "relation" && input.eventType === "verified-relation")
+        )
+      )
+    )
+  ) {
+    return { mode: "automatic", reasonCode: "verified-evidence" };
+  }
+  if (input.targetKind === "scenario" && input.eventType === "verified-scenario") {
+    return { mode: "automatic", reasonCode: "verified-evidence" };
+  }
+  return { mode: "review", reasonCode: "insufficient-trust" };
+}
+
 const recordDirectories = {
   experience: "memories",
   "baseline-fact": "baseline",
@@ -374,7 +423,7 @@ export async function listCandidateRecords(projectId, home) {
     .sort((left, right) => String(left.id).localeCompare(String(right.id)));
 }
 
-export async function confirmCandidateRecord(projectId, id, root, home) {
+export async function confirmCandidateRecord(projectId, id, root, home, options = {}) {
   let { record } = await findRecord(projectId, id, home);
   if (!record.candidate && record.lifecycle === "active") return record;
   if (!record.candidate || !["candidate", "needs-review"].includes(record.lifecycle)) {
@@ -382,6 +431,15 @@ export async function confirmCandidateRecord(projectId, id, root, home) {
   }
   if (record.lifecycle === "needs-review" || record.candidate.proposedAction === "mark-conflict") {
     throw new CompassError("conflict_detected", "冲突候选必须先人工处理冲突，不能直接确认。", { id });
+  }
+
+  const automatic = options.mode === "automatic";
+  if (automatic && record.kind === "experience") {
+    const source = record.candidate?.source;
+    const eventType = record.candidate?.eventType;
+    if (source?.type !== "user-statement" || !explicitUserEvents.has(eventType)) {
+      throw new CompassError("invalid_input", "该经验不满足自动沉淀的明确用户陈述条件。", { id });
+    }
   }
 
   const now = new Date().toISOString();
@@ -412,7 +470,7 @@ export async function confirmCandidateRecord(projectId, id, root, home) {
       { required: false },
     );
     if (existingSnapshot) {
-      if (existingSnapshot.change.action !== "confirm-candidate" || existingSnapshot.record.candidate) {
+      if (!["confirm-candidate", "auto-settle-candidate"].includes(existingSnapshot.change.action) || existingSnapshot.record.candidate) {
         throw new CompassError("store_corrupt", "候选转正 revision 与既有快照冲突。", {
           id,
           revision: record.revision,
@@ -448,7 +506,7 @@ export async function confirmCandidateRecord(projectId, id, root, home) {
       record,
       null,
       {
-        action: "confirm-candidate",
+        action: automatic ? "auto-settle-candidate" : "confirm-candidate",
         source: record.provenance?.at(-1) || null,
         confirmedAt: now,
       },

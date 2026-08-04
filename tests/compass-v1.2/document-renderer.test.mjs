@@ -19,10 +19,10 @@ test("项目总览渲染模块骨架、状态边界、观察免责声明和导�
 
   assert.match(markdown, /^# 罗盘 "测试" 项目 项目认知总览/m);
   assert.match(markdown, /```mermaid[\s\S]*flowchart LR/);
-  assert.match(markdown, /calls · 当前/);
+  assert.match(markdown, /调用 · 当前/);
   assert.match(markdown, /历史观察范围，不代表当前仍已验证，也不代表项目覆盖完整/);
-  assert.match(markdown, /查看 auth 模块认知/);
-  assert.match(markdown, /modules\/mod_auth\.md/);
+  assert.match(markdown, /查看 \[认证\]\(模块认知\/认证\.md\)模块认知/);
+  assert.doesNotMatch(markdown.slice(0, markdown.indexOf("## 来源索引")), /base_auth|mod_auth|mem_auth|rel_auth/);
   assert.match(markdown, /\\\| 校验/);
 });
 
@@ -30,19 +30,20 @@ test("模块页严格分区，候选和待复核不会混入当前事实", () =>
   const markdown = renderModuleDocument(model, "auth");
   const currentFacts = markdown.slice(markdown.indexOf("## 当前事实"), markdown.indexOf("## 关系视图"));
 
-  assert.match(markdown, /# 认证 \\\[Auth\\\] 模块认知/);
-  assert.match(currentFacts, /base\\_auth/);
-  assert.doesNotMatch(currentFacts, /mem\\_auth\\_candidate|base\\_auth\\_review/);
-  assert.match(markdown, /## 候选认知[\s\S]*mem\\_auth\\_candidate/);
-  assert.match(markdown, /## 待复核与冲突[\s\S]*base\\_auth\\_review/);
+  assert.match(markdown, /# 认证 模块认知/);
+  assert.match(currentFacts, /登录入口/);
+  assert.doesNotMatch(currentFacts, /候选 经验|旧认证结论|base_auth/);
+  assert.match(markdown, /## 待确认认知[\s\S]*候选 经验/);
+  assert.match(markdown, /## 待复核与冲突[\s\S]*旧认证结论/);
   assert.match(markdown, /尚未确认刷新令牌的失败路径 \\\| 需要复核/);
+  assert.match(markdown, /## 技术索引[\s\S]*`base_auth`/);
 });
 
 test("渲染规划只输出相对 section，并保持稳定顺序", () => {
   const sections = planProjectDocuments(model);
 
   assert.deepEqual(sections.map((section) => section.sectionId), ["overview", "module:mod_auth", "module:mod_billing"]);
-  assert.deepEqual(sections.map((section) => section.outputPath), ["project-overview.md", "modules/mod_auth.md", "modules/mod_billing.md"]);
+  assert.deepEqual(sections.map((section) => section.outputPath), ["项目认知总览.md", "模块认知/认证.md", "模块认知/账单.md"]);
   assert.ok(sections.every((section) => !section.outputPath.startsWith("/") && !section.outputPath.includes("..")));
   assert.ok(sections[1].sourceKeys.includes("record:base_auth"));
   assert.ok(sections[1].sourceKeys.includes("unknown:unknown_auth_refresh"));
@@ -76,8 +77,8 @@ test("未渲染元数据保持复用，正文与生命周期按影响范围重�
     planProjectDocuments(relationTypeChanged),
     home,
   );
-  assert.deepEqual(relationResult.rebuiltSectionIds, ["overview"]);
-  assert.deepEqual(relationResult.reusedSectionIds, ["module:mod_auth", "module:mod_billing"]);
+  assert.deepEqual(relationResult.rebuiltSectionIds, ["module:mod_auth", "module:mod_billing", "overview"]);
+  assert.deepEqual(relationResult.reusedSectionIds, []);
 
   const contentChanged = structuredClone(relationTypeChanged);
   const auth = contentChanged.modules.find((module) => module.moduleId === "mod_auth");

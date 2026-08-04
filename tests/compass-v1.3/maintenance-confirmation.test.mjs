@@ -141,13 +141,13 @@ test("提议后证据变化会拒绝确认", async (t) => {
   assert.equal(confirmed.error.code, "invalid_input");
 });
 
-test("1.1 普通候选转正时才建立正式历史起点", async (t) => {
+test("有证据的技术根因自动转正并建立正式历史起点", async (t) => {
   const fixture = await createFixture(t);
   const service = new CompassService({ home: fixture.compassHome });
   const proposed = await service.run("proposeKnowledge", {
     cwd: fixture.projectRoot,
     targetKind: "baseline-fact",
-    eventType: "verified-fact",
+    eventType: "root-cause",
     title: "认证服务负责校验令牌",
     content: "认证服务负责校验登录令牌。",
     scope: { modules: ["auth"], paths: ["src/service.mjs"] },
@@ -161,22 +161,25 @@ test("1.1 普通候选转正时才建立正式历史起点", async (t) => {
     },
   });
   assert.equal(proposed.ok, true);
-  assert.equal(proposed.data.record.history, undefined);
-  const confirmed = await service.run("confirmCandidate", {
-    cwd: fixture.projectRoot,
-    id: proposed.data.record.id,
+  assert.deepEqual(proposed.data.settlement, {
+    mode: "automatic",
+    status: "active",
+    reasonCode: "verified-evidence",
   });
-  assert.equal(confirmed.ok, true);
-  assert.deepEqual(confirmed.data.history, {
+  assert.equal(proposed.data.record.authority, "evidence-supported");
+  assert.equal(proposed.data.record.lifecycle, "active");
+  assert.equal("candidate" in proposed.data.record, false);
+  assert.deepEqual(proposed.data.record.history, {
     managed: true,
     complete: true,
-    earliestAvailableRevision: confirmed.data.revision,
+    earliestAvailableRevision: proposed.data.record.revision,
   });
   const history = await service.run("recordHistory", {
     cwd: fixture.projectRoot,
     targetKind: "baseline-fact",
-    recordId: confirmed.data.id,
+    recordId: proposed.data.record.id,
   });
-  assert.deepEqual(history.data.revisions.map((item) => item.revision), [confirmed.data.revision]);
+  assert.deepEqual(history.data.revisions.map((item) => item.revision), [proposed.data.record.revision]);
   assert.equal(history.data.revisions[0].parentRevision, null);
+  assert.equal(history.data.revisions[0].action, "auto-settle-candidate");
 });

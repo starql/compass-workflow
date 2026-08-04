@@ -7,6 +7,7 @@ import {
   isCrossModuleRelation,
   normalizeModuleRegistry,
 } from "../../plugins/compass-workflow/core/cognitive-model.mjs";
+import { humanizeModuleKey, moduleDisplayLabel } from "../../plugins/compass-workflow/core/presentation.mjs";
 
 function profile() {
   return {
@@ -131,4 +132,24 @@ test("candidate-only、unknown-only 和 legacy 模块均保持可派生且不使
   assert.equal(candidateModule.candidateOnly, true);
   assert.equal(unknownModule.unknownOnly, true);
   assert.deepEqual(legacyModule.unknowns.map((item) => item.id), ["unknown_all"]);
+});
+
+test("内部模块键只负责定位，展示优先使用关系中已观察到的中文名称", () => {
+  const currentProfile = {
+    modules: [{ id: "mod_sync", key: "backend/sp-api-sync", label: "backend/sp-api-sync", aliases: [] }],
+    coverage: { paths: [], unknowns: [] },
+  };
+  const model = buildCognitiveModel({
+    profile: currentProfile,
+    relations: [{
+      ...relation("rel_sync", "backend/sp-api-sync", "backend/sp-api-sync", ["backend/sp-api-sync"]),
+      from: { key: "publisher", label: "商品发布服务", module: "backend/sp-api-sync" },
+      to: { key: "synchronizer", label: "状态同步服务", module: "backend/sp-api-sync" },
+    }],
+  });
+  const module = model.modules.find((item) => item.moduleId === "mod_sync");
+
+  assert.equal(module.moduleKey, "backend/sp-api-sync");
+  assert.equal(moduleDisplayLabel(module), "商品发布服务");
+  assert.equal(humanizeModuleKey("backend/seller-accounts"), "后端 · 卖家 · 账号");
 });

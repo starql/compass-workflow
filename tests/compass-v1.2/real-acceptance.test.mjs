@@ -79,7 +79,7 @@ test("独立目标项目跨任务生长、召回、改名、失效和完整恢�
   assert.deepEqual(repaired.rebuiltSectionIds, [repaired.sectionId]);
   assert.notEqual(await readFile(repaired.path, "utf8"), "tampered\n");
 
-  const documentsRoot = repaired.path.split("/modules/")[0];
+  const documentsRoot = repaired.path.split("/模块认知/")[0];
   await rm(documentsRoot, { recursive: true });
   const recovered = await secondTask.projectDocument({ cwd: fixture.projectRoot });
   assert.equal(recovered.rebuiltSectionIds.length, recovered.availableModules.length + 1);

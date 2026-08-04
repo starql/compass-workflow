@@ -89,6 +89,19 @@ test("section 身份迁移但复用输出路径时不会误删新文档", async 
   );
 });
 
+test("同一 section 改用面向人的路径时清理旧文件", async () => {
+  const home = await mkdtemp(join(tmpdir(), "compass-v12-readable-path-"));
+  const first = await persistProjectDocuments(projectId, sections(), home);
+  const readable = sections().map((section) => section.sectionId === "module:mod_auth"
+    ? { ...section, outputPath: "模块认知/认证.md", markdown: "# 认证\n" }
+    : section);
+
+  const result = await persistProjectDocuments(projectId, readable, home);
+  assert.ok(result.rebuiltSectionIds.includes("module:mod_auth"));
+  assert.equal(await readFile(join(result.documentsRoot, "模块认知", "认证.md"), "utf8"), "# 认证\n");
+  await assert.rejects(stat(join(first.documentsRoot, "modules", "mod_auth.md")), { code: "ENOENT" });
+});
+
 test("manifest 损坏时全部重建", async () => {
   const home = await mkdtemp(join(tmpdir(), "compass-v12-corrupt-manifest-"));
   const first = await persistProjectDocuments(projectId, sections(), home);

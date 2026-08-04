@@ -233,6 +233,18 @@ export function buildCognitiveModel({ project = {}, profile = {}, baseline = [],
   const currentConflicts = sortedRecordCollection(conflicts).filter((conflict) => isEffectiveOpenConflict(conflict, visibleById));
 
   const modules = new Map();
+  const endpointLabels = new Map();
+  const labelWeight = (lifecycle) => lifecycle === "active" ? 3 : lifecycle === "needs-review" ? 2 : 1;
+  const offerEndpointLabel = (identity, label, relation) => {
+    const value = normalizedText(label);
+    if (!identity || !value || normalizeModuleKey(value) === identity.key) return;
+    const candidate = { label: value, weight: labelWeight(relation.lifecycle), recordId: relation.id };
+    const current = endpointLabels.get(identity.id);
+    if (!current || candidate.weight > current.weight
+      || (candidate.weight === current.weight && codePointCompare(candidate.recordId, current.recordId) < 0)) {
+      endpointLabels.set(identity.id, candidate);
+    }
+  };
   const ensureModule = (identity) => {
     if (!identity) return null;
     if (!modules.has(identity.id)) {
@@ -269,6 +281,8 @@ export function buildCognitiveModel({ project = {}, profile = {}, baseline = [],
     const identities = relationModules(relation, resolver.resolve);
     moduleIdsByRecord.set(relation.id, identities.map((item) => item.id));
     for (const identity of identities) ensureModule(identity).relations.push(relation);
+    offerEndpointLabel(resolver.resolve(relation.from?.module), relation.from?.label, relation);
+    offerEndpointLabel(resolver.resolve(relation.to?.module), relation.to?.label, relation);
   }
   for (const scenario of currentScenarios) {
     const identities = resolveModules([...(scenario.scope?.modules || []), ...(scenario.participants || []).filter((item) => item.type === "module").map((item) => item.moduleId)], resolver.resolve);
@@ -285,6 +299,9 @@ export function buildCognitiveModel({ project = {}, profile = {}, baseline = [],
   }
 
   const outputModules = [...modules.values()].map((module) => {
+    const identity = resolver.resolve(module.moduleId);
+    const automaticLabel = endpointLabels.get(module.moduleId)?.label;
+    if (identity?.label === identity?.key && automaticLabel) module.displayLabel = automaticLabel;
     module.records = sortById(module.records);
     module.relations = sortById(module.relations);
     module.scenarios = sortById(module.scenarios);

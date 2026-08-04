@@ -9,7 +9,7 @@ import { createFixture } from "../compass-v1/helpers.mjs";
 function proposal(overrides = {}) {
   return {
     targetKind: "experience",
-    eventType: "user-correction",
+    eventType: "root-cause",
     title: "认证模块禁止隐式刷新令牌",
     content: "认证模块只接受调用方显式提供的令牌，不执行隐式刷新。",
     scope: {
@@ -18,7 +18,7 @@ function proposal(overrides = {}) {
     },
     evidence: [],
     source: {
-      type: "user-statement",
+      type: "exploration",
       reference: "candidate-review-task",
     },
     value: {
@@ -71,7 +71,7 @@ test("确认经验候选转为 user-confirmed/active，重复确认保持稳定"
   assert.deepEqual(await service.listCandidates({ cwd: fixture.projectRoot }), []);
 });
 
-test("事实和关系候选必须有有效证据才能确认", async (t) => {
+test("事实和关系只有有效证据才能自动沉淀", async (t) => {
   const fixture = await createFixture(t);
   const service = new CompassService({ env: fixture.env });
   const factWithoutEvidence = await service.proposeKnowledge({
@@ -116,6 +116,8 @@ test("事实和关系候选必须有有效证据才能确认", async (t) => {
 
   const confirmedFact = await service.confirmCandidate({ cwd: fixture.projectRoot, id: fact.record.id });
   const confirmedRelation = await service.confirmCandidate({ cwd: fixture.projectRoot, id: relation.record.id });
+  assert.deepEqual(fact.settlement, { mode: "automatic", status: "active", reasonCode: "verified-evidence" });
+  assert.deepEqual(relation.settlement, { mode: "automatic", status: "active", reasonCode: "verified-evidence" });
   assert.deepEqual(
     [confirmedFact.authority, confirmedFact.lifecycle, "candidate" in confirmedFact],
     ["evidence-supported", "active", false],

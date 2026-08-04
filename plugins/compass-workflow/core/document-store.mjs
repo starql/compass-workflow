@@ -60,7 +60,8 @@ async function readEntry(path) {
 async function ensureCanonicalDirectory(root, segments) {
   let current = root;
   for (const segment of segments) {
-    if (!/^[A-Za-z0-9._-]+$/.test(segment)) {
+    if (typeof segment !== "string" || !segment || segment === "." || segment === ".."
+      || /[\u0000-\u001f\u007f/\\]/.test(segment)) {
       throw new CompassError("invalid_input", "派生文档目录名称无效。");
     }
     const next = join(current, segment);
@@ -354,7 +355,10 @@ export async function persistProjectDocuments(projectId, plannedSections, home) 
   const plannedOutputPaths = new Set(sections.map((section) => section.outputPath));
   const pending = [
     ...(previous?.pendingRemovals || []),
-    ...(previous?.sections || []).filter((section) => !plannedIds.has(section.sectionId)),
+    ...(previous?.sections || []).filter((section) => {
+      const planned = sections.find((item) => item.sectionId === section.sectionId);
+      return !planned || planned.outputPath !== section.outputPath;
+    }),
   ];
   const pendingRemovals = [];
   const seenRemovalPaths = new Set();

@@ -1,3 +1,5 @@
+import { lifecycleLabel, verificationLabel } from "./presentation.mjs";
+
 function text(value) { return String(value || "").trim(); }
 function escape(value) { return text(value).replace(/["\n\r;]/g, " ").replace(/-->/g, "—"); }
 function ordered(record) {
@@ -20,10 +22,11 @@ export function scenarioMermaid(record, profile = {}) {
   return lines.join("\n");
 }
 export function renderBehaviorView(record, profile = {}) {
+  const steps = ordered(record);
   const lines = [
     `# ${text(record.title)}`,
     "",
-    `状态：${text(record.lifecycle)} · revision ${record.revision} · 验证 ${text(record.verification?.status)}`,
+    `状态：${lifecycleLabel(record.lifecycle)} · 版本 ${record.revision} · ${verificationLabel(record.verification?.status)}`,
     "",
     "```mermaid",
     scenarioMermaid(record, profile),
@@ -33,7 +36,13 @@ export function renderBehaviorView(record, profile = {}) {
     "",
     "| 顺序 | 交互 | 证据 |",
     "| --- | --- | --- |",
-    ...ordered(record).map((step) => `| ${step.position} | ${escape(step.label)} | ${step.relationId || (step.evidence || []).map((item) => item.path).join(", ") || "-"} |`),
+    ...steps.map((step) => `| ${step.position} | ${escape(step.label)} | ${step.relationId ? "已确认关系" : (step.evidence || []).map((item) => item.path).join(", ") || "-"} |`),
+    "",
+    "## 技术证据索引",
+    "",
+    "| 步骤 | 关系记录号 | 直接证据路径 |",
+    "| --- | --- | --- |",
+    ...steps.map((step) => `| ${escape(step.label)} | ${step.relationId ? `\`${step.relationId}\`` : "-"} | ${(step.evidence || []).map((item) => item.path).join("<br>") || "-"} |`),
   ];
-  return { markdown: lines.join("\n"), mermaid: scenarioMermaid(record, profile), steps: ordered(record), warnings: [] };
+  return { markdown: lines.join("\n"), mermaid: scenarioMermaid(record, profile), steps, warnings: [] };
 }

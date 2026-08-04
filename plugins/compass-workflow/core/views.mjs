@@ -3,6 +3,15 @@ import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { readJson, writeJsonAtomic } from "./atomic-store.mjs";
 import { projectDir } from "./paths.mjs";
+import {
+  authorityLabel,
+  documentStem,
+  lifecycleLabel,
+  moduleDisplayLabel,
+  recordKindLabel,
+  relationTypeLabel,
+} from "./presentation.mjs";
+import { findModuleIdentity } from "./profile.mjs";
 
 function hash(value) {
   return `sha256:${createHash("sha256").update(value).digest("hex")}`;
@@ -64,10 +73,7 @@ function escapeTable(value) {
 }
 
 function statusLabel(lifecycle) {
-  if (lifecycle === "active") return "当前";
-  if (lifecycle === "candidate") return "候选";
-  if (lifecycle === "needs-review") return "待复查";
-  return lifecycle;
+  return lifecycleLabel(lifecycle);
 }
 
 function statusWeight(lifecycle) {
@@ -92,11 +98,11 @@ function renderMermaid(relations) {
   const nodeIds = new Map([...nodes.keys()].map((key, index) => [key, `node_${index + 1}`]));
   const lines = ["```mermaid", "flowchart LR"];
   for (const [key, item] of nodes) {
-    const detail = [item.endpoint.label, item.endpoint.module].filter(Boolean).join("\\n");
+    const detail = item.endpoint.label || "未命名节点";
     lines.push(`  ${nodeIds.get(key)}["${escapeMermaid(detail)}"]`);
   }
   relations.forEach((relation, index) => {
-    lines.push(`  ${nodeIds.get(relation.from.key)} -->|"${escapeMermaid(`${relation.relationType} · ${statusLabel(relation.lifecycle)}`)}"| ${nodeIds.get(relation.to.key)}`);
+    lines.push(`  ${nodeIds.get(relation.from.key)} -->|"${escapeMermaid(`${relationTypeLabel(relation.relationType)} · ${statusLabel(relation.lifecycle)}`)}"| ${nodeIds.get(relation.to.key)}`);
     if (relation.lifecycle === "candidate") {
       lines.push(`  linkStyle ${index} stroke:#b7791f,stroke-width:2px,stroke-dasharray:5 4`);
     } else if (relation.lifecycle === "needs-review") {
@@ -120,16 +126,19 @@ function renderEvidence(records) {
   const lines = [
     "## 记录与证据",
     "",
-    "| 记录 ID | 类型 | 权威 / 生命周期 | 证据路径 |",
-    "| --- | --- | --- | --- |",
+    "| 记录 | 类型 | 状态 | 证据路径 | 记录号 |",
+    "| --- | --- | --- | --- | --- |",
   ];
   if (!records.length) {
-    lines.push("| - | - | unknown | 尚未记录 |");
+    lines.push("| - | - | 未知 | 尚未记录 | - |");
     return lines;
   }
   for (const record of records) {
     const paths = (record.evidence || []).map((item) => item.path).filter(Boolean);
-    lines.push(`| ${escapeTable(record.id)} | ${escapeTable(record.kind === "relation" ? record.relationType : record.kind)} | ${escapeTable(`${record.authority} / ${record.lifecycle}`)} | ${escapeTable(paths.join("<br>") || "无文件证据")} |`);
+    const kind = record.kind === "relation" || record.relationType
+      ? `${recordKindLabel(record)}（${relationTypeLabel(record.relationType)}）`
+      : recordKindLabel(record);
+    lines.push(`| ${escapeTable(record.title || record.content || "未命名记录")} | ${escapeTable(kind)} | ${escapeTable(`${authorityLabel(record.authority)} / ${statusLabel(record.lifecycle)}`)} | ${escapeTable(paths.join("<br>") || "无文件证据")} | ${escapeTable(record.id)} |`);
   }
   return lines;
 }
@@ -151,11 +160,13 @@ function renderUnknowns(profile, relations) {
 }
 
 function renderMarkdown(profile, records, relations, scope) {
-  const title = scope.module ? `${scope.module} 模块地图` : `${profile?.displayName || "当前项目"}项目地图`;
+  const module = scope.module ? findModuleIdentity(profile, scope.module) : null;
+  const moduleLabel = scope.module ? moduleDisplayLabel(module || { key: scope.module, label: scope.module }) : null;
+  const title = moduleLabel ? `${moduleLabel}模块地图` : `${profile?.displayName || "当前项目"}项目地图`;
   return [
     `# ${title}`,
     "",
-    "> 此视图由罗盘权威记录派生，可随时重建。边上的状态分别表示 `active`、`candidate` 和 `needs-review`。",
+    "> 此视图由罗盘权威记录派生，可随时重建。边上的状态分别表示当前、待确认和待复核。",
     "",
     ...renderMermaid(relations),
     "",
@@ -197,7 +208,11 @@ export async function generateProjectMap(projectId, profile, baseline, relations
   const recordIds = records.map((item) => item.id);
   const fingerprint = sourceFingerprint(records, profile, scope);
   const dir = join(projectDir(projectId, home), "derived", "views");
-  const markdownPath = join(dir, `${viewId}.md`);
+  const module = moduleName ? findModuleIdentity(profile, moduleName) : null;
+  const displayLabel = moduleName ? moduleDisplayLabel(module || { key: moduleName, label: moduleName }) : null;
+  const markdownName = moduleName ? `${documentStem(displayLabel, "未命名模块")}模块地图.md` : "项目地图.md";
+  const markdownPath = join(dir, markdownName);
+  const legacyMarkdownPath = join(dir, `${viewId}.md`);
   const metadataPath = join(dir, `${viewId}.json`);
   await mkdir(dir, { recursive: true });
   let existing = null;
@@ -237,6 +252,7 @@ export async function generateProjectMap(projectId, profile, baseline, relations
     generatedAt,
   };
   await writeTextAtomic(markdownPath, markdown);
+  if (legacyMarkdownPath !== markdownPath) await rm(legacyMarkdownPath, { force: true }).catch(() => {});
   await writeJsonAtomic(metadataPath, metadata);
   return {
     projectId,
