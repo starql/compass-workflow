@@ -20,11 +20,11 @@ function runHook(fixture, input) {
   return JSON.parse(result.stdout);
 }
 
-test("项目授权后 UserPromptSubmit 自动注入罗盘学习上下文", async (t) => {
+test("项目授权后 UserPromptSubmit 首次注入完整上下文且同会话后续只注入静默提示", async (t) => {
   const fixture = await createFixture(t);
   const service = new CompassService({ env: fixture.env });
 
-  assert.deepEqual(runHook(fixture, { hook_event_name: "UserPromptSubmit", turn_id: "turn-1" }), {});
+  assert.deepEqual(runHook(fixture, { hook_event_name: "UserPromptSubmit", session_id: "sess-1", turn_id: "turn-1" }), {});
   const enabled = await service.run("configureAutoLearning", {
     cwd: fixture.projectRoot,
     enabled: true,
@@ -32,9 +32,15 @@ test("项目授权后 UserPromptSubmit 自动注入罗盘学习上下文", async
   });
   assert.equal(enabled.ok, true, JSON.stringify(enabled));
 
-  const output = runHook(fixture, { hook_event_name: "UserPromptSubmit", turn_id: "turn-2" });
-  assert.match(output.hookSpecificOutput.additionalContext, /持久授权罗盘自动学习/);
-  assert.match(output.hookSpecificOutput.additionalContext, /complete_auto_learning_cycle/);
+  const first = runHook(fixture, { hook_event_name: "UserPromptSubmit", session_id: "sess-2", turn_id: "turn-2" });
+  assert.match(first.hookSpecificOutput.additionalContext, /持久授权罗盘自动学习/);
+  assert.match(first.hookSpecificOutput.additionalContext, /complete_auto_learning_cycle/);
+  assert.match(first.hookSpecificOutput.additionalContext, /不要输出/);
+
+  const repeated = runHook(fixture, { hook_event_name: "UserPromptSubmit", session_id: "sess-2", turn_id: "turn-3" });
+  assert.match(repeated.hookSpecificOutput.additionalContext, /complete_auto_learning_cycle/);
+  assert.match(repeated.hookSpecificOutput.additionalContext, /静默/);
+  assert.doesNotMatch(repeated.hookSpecificOutput.additionalContext, /持久授权罗盘自动学习/);
 });
 
 test("Stop 对未处理增量最多续跑一次并在完成后静默", async (t) => {
@@ -51,6 +57,7 @@ test("Stop 对未处理增量最多续跑一次并在完成后静默", async (t)
   assert.equal(first.decision, "block");
   assert.match(first.reason, /唯一一次 Stop 续跑/);
   assert.match(first.reason, /src\/service\.mjs/);
+  assert.match(first.reason, /不要输出/);
 
   const repeated = runHook(fixture, { hook_event_name: "Stop", turn_id: "turn-3", stop_hook_active: false });
   assert.deepEqual(repeated, {});

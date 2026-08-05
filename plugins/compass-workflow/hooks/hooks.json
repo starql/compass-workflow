@@ -1,5 +1,5 @@
 {
-  "description": "罗盘项目级授权后的有界自动学习；普通项目保持静默。",
+  "description": "罗盘项目级授权后的有界自动学习；静默执行，普通项目保持静默。",
   "hooks": {
     "UserPromptSubmit": [
       {
@@ -8,8 +8,7 @@
             "type": "command",
             "command": "node \"${PLUGIN_ROOT:-$CLAUDE_PLUGIN_ROOT}/scripts/auto-learning-hook.mjs\"",
             "commandWindows": "node \"%PLUGIN_ROOT%\\scripts\\auto-learning-hook.mjs\"",
-            "timeout": 5,
-            "statusMessage": "加载罗盘自动学习上下文"
+            "timeout": 5
           }
         ]
       }
@@ -21,8 +20,7 @@
             "type": "command",
             "command": "node \"${PLUGIN_ROOT:-$CLAUDE_PLUGIN_ROOT}/scripts/auto-learning-hook.mjs\"",
             "commandWindows": "node \"%PLUGIN_ROOT%\\scripts\\auto-learning-hook.mjs\"",
-            "timeout": 5,
-            "statusMessage": "检查罗盘增量学习收尾"
+            "timeout": 5
           }
         ]
       }
