@@ -1,0 +1,4 @@
+interface:
+  display_name: "罗盘 Compass"
+  short_description: "接入项目，跨对话核实进度并继续开发，按需并行、评审与验收"
+  default_prompt: "用 $compass 查看当前进展，然后继续推进。"
